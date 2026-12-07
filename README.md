@@ -1,0 +1,34 @@
+# Estoque — sistema web de mercadorias e controle de estoque
+
+Next.js (App Router) + TypeScript + Tailwind CSS + Supabase (PostgreSQL, Auth, RLS). Hospedagem: Vercel.
+
+## Como funciona
+- **Movimentação rápida:** digite `CÓDIGO*QUANTIDADE` somando itens com `+` (ex.: `1*5+2*3+3*2`, decimais com `.` ou `,`). O sistema agrupa códigos repetidos, mostra uma prévia e só registra após **Confirmar**.
+- **Estoque nunca negativo.** Toda movimentação é uma transação no banco, com proteção contra registro duplicado.
+- **Estorno:** reverte o efeito no estoque, preserva o registro original e registra quem estornou. Não há estorno duplo.
+- **Perfis:** *gerente* (tudo) e *funcionário* (consulta). O gerente pode liberar, individualmente, a permissão de registrar saídas.
+- **Cadastro só por código** gerado pelo gerente (aleatório, uso único, com validade, revogável). Os códigos ficam salvos apenas como hash.
+- As permissões são aplicadas no **banco** (RLS e funções `SECURITY DEFINER`), não só na interface.
+
+## Uso diário
+- **Cadastrar mercadoria:** menu *Mercadorias* → *Nova mercadoria* (gerente). O saldo inicial é lançado com uma **Entrada**.
+- **Entradas/saídas:** menu *Movimentação rápida*.
+- **Gerar código para funcionário:** *Usuários* → aba *Códigos* → *Gerar código*. Envie o código ao funcionário; ele usa *Criar conta* na tela de login.
+- **Gerenciar usuários:** *Usuários* → aba *Usuários* (perfil, situação, permissão de saída).
+- **Comunicados:** *Comunicados* → *Novo comunicado* (destinatários, prioridade, fixar, arquivar).
+- **Relatórios:** *Relatórios* → escolha o período → exportar Excel ou PDF.
+
+## Primeiro gerente
+Um e-mail é liberado no banco (tabela `bootstrap_manager`). Quem criar a conta com esse e-mail vira gerente, sem código, e a liberação é apagada em seguida. Nenhuma senha é guardada no repositório.
+
+## Ambiente de desenvolvimento
+```bash
+cp .env.example .env.local   # preencha URL e chave PUBLISHABLE do Supabase
+npm install
+npm run dev
+```
+Variáveis (públicas por desenho): `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY`.
+**Nunca** use a chave `service_role` no front-end nem no repositório.
+
+## Atualizar o sistema
+Faça commit e push na branch `main`: a Vercel publica automaticamente.
