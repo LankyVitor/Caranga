@@ -3,7 +3,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { supabase } from "@/lib/supabase";
 import { useAuth } from "@/lib/auth";
 import { Alert, Card, Field, PageTitle, Table, btnP, btnS, cx, inp } from "@/components/ui";
-import { fmtQty } from "@/lib/util";
+import { fmtBRL, fmtQty } from "@/lib/util";
 
 export default function Movimentacao() {
   const { isManager, canExit } = useAuth();
@@ -48,7 +48,7 @@ export default function Movimentacao() {
     const { data, error } = await supabase.rpc("register_movement", { p_command: cmd, p_type: type, p_notes: notes || null, p_key: key });
     setBusy(false);
     if (error) { setMsg({ k: "err", m: error.message }); setPrev(null); return; }
-    setMsg({ k: "ok", m: `Movimentação nº ${data.seq} registrada${data.duplicate ? " (já havia sido registrada)" : ""}.` });
+    setMsg({ k: "ok", m: `Movimentação nº ${data.seq} registrada${data.duplicate ? " (já havia sido registrada)" : ""}.${data.total != null ? ` Valor total: ${fmtBRL(data.total)}.` : ""}` });
     setCmd(""); setNotes(""); setPrev(null);
     loadProds(); ref.current?.focus();
   }
@@ -94,17 +94,21 @@ export default function Movimentacao() {
           {prev && (
             <Card title={`Conferência — ${type === "entrada" ? "Entrada" : "Saída"}`}>
               {prev.items?.length > 0 && (
-                <Table head={["Cód.", "Mercadoria", "Quantidade", "Estoque atual", "Estoque após"]}>
+                <Table head={type === "saida" ? ["Cód.", "Mercadoria", "Quantidade", "Preço unit.", "Valor", "Estoque atual", "Estoque após"] : ["Cód.", "Mercadoria", "Quantidade", "Estoque atual", "Estoque após"]}>
                   {prev.items.map((i: any) => (
                     <tr key={i.code}>
                       <td className="px-3 py-2 font-mono">{i.code}</td>
                       <td className="px-3 py-2">{i.name || "—"}</td>
                       <td className="px-3 py-2 font-medium">{fmtQty(i.quantity)} {i.unit}</td>
+                      {type === "saida" && <><td className="px-3 py-2">{fmtBRL(i.unit_price)}</td><td className="px-3 py-2 font-semibold">{fmtBRL(i.line_total)}</td></>}
                       <td className="px-3 py-2">{i.current_stock != null ? fmtQty(i.current_stock) : "—"}</td>
                       <td className="px-3 py-2">{i.new_stock != null ? fmtQty(i.new_stock) : "—"}</td>
                     </tr>
                   ))}
                 </Table>
+              )}
+              {type === "saida" && prev.total != null && (
+                <div className="mt-3 flex items-center justify-between rounded-lg bg-slate-900 px-4 py-3 text-white"><span className="text-sm">Valor total da saída</span><b className="text-xl">{fmtBRL(prev.total)}</b></div>
               )}
               {prev.errors?.length > 0 && (
                 <div className="mt-3 space-y-2">{prev.errors.map((e: string, i: number) => <Alert key={i}>{e}</Alert>)}</div>

@@ -3,12 +3,12 @@ import { useEffect, useState } from "react";
 import { supabase } from "@/lib/supabase";
 import { useAuth } from "@/lib/auth";
 import { Alert, Badge, Card, Field, Modal, PageTitle, Spinner, Table, btnP, btnS, cx, inp } from "@/components/ui";
-import { UNITS, fmtDate, fmtQty, stockStatus, typeLabel, typeTone } from "@/lib/util";
+import { UNITS, fmtBRL, fmtDate, fmtQty, parsePrice, stockStatus, typeLabel, typeTone } from "@/lib/util";
 
-const empty = { code: "", name: "", unit: "kg", category: "", min_stock: "0", description: "" };
+const empty = { code: "", name: "", unit: "kg", category: "", min_stock: "0", description: "", price: "" };
 
 export default function Mercadorias() {
-  const { isManager } = useAuth();
+  const { isManager, canExit } = useAuth();
   const [rows, setRows] = useState<any[] | null>(null);
   const [q, setQ] = useState("");
   const [inactive, setInactive] = useState(false);
@@ -16,9 +16,14 @@ export default function Mercadorias() {
   const [editId, setEditId] = useState<string | null>(null);
   const [err, setErr] = useState("");
   const [hist, setHist] = useState<any>(null);
+  const [prices, setPrices] = useState<Record<string, number>>({});
 
   const load = async () => {
     const { data } = await supabase.from("products").select("*").order("code");
+    const pr = await supabase.from("product_prices").select("product_id,sale_price");
+    const m: Record<string, number> = {};
+    (pr.data || []).forEach((x: any) => { m[x.product_id] = Number(x.sale_price); });
+    setPrices(m);
     setRows(data || []);
   };
   useEffect(() => { load(); }, []);
@@ -30,7 +35,7 @@ export default function Mercadorias() {
   }
   function openEdit(p: any) {
     setEditId(p.id); setErr("");
-    setForm({ code: String(p.code), name: p.name, unit: p.unit, category: p.category || "", min_stock: String(p.min_stock), description: p.description || "" });
+    setForm({ code: String(p.code), name: p.name, unit: p.unit, category: p.category || "", min_stock: String(p.min_stock), description: p.description || "", price: prices[p.id] != null ? String(prices[p.id]).replace(".", ",") : "" });
   }
   async function save(e: React.FormEvent) {
     e.preventDefault();
@@ -42,9 +47,12 @@ export default function Mercadorias() {
     if (isNaN(base.min_stock) || base.min_stock < 0) { setErr("Estoque mínimo inválido."); return; }
     const code = parseInt(form.code);
     if (!editId && (!code || code < 1)) { setErr("Informe um código numérico maior que zero."); return; }
-    const res = editId
-      ? await supabase.from("products").update(base).eq("id", editId)
-      : await supabase.from("products").insert({ ...base, code });
+    const price = parsePrice(form.price);
+    if (isNaN(price)) { setErr("Informe o preço de venda com até duas casas decimais (ex.: 50,00)."); return; }
+    const res = await supabase.rpc("upsert_product", {
+      p_id: editId, p_code: editId ? Number(form.code) : code, p_name: base.name, p_unit: base.unit,
+      p_category: base.category, p_min: base.min_stock, p_desc: base.description, p_price: price,
+    });
     if (res.error) { setErr(res.error.code === "23505" ? "Já existe uma mercadoria com este código." : res.error.message); return; }
     setForm(null); load();
   }
@@ -72,7 +80,7 @@ export default function Mercadorias() {
           <input className={cx(inp, "max-w-xs")} placeholder="Buscar por nome ou código" value={q} onChange={(e) => setQ(e.target.value)} />
           <label className="flex items-center gap-2 text-sm text-slate-600"><input type="checkbox" checked={inactive} onChange={(e) => setInactive(e.target.checked)} /> Mostrar inativas</label>
         </div>
-        <Table head={["Cód.", "Nome", "Unid.", "Categoria", "Saldo", "Situação", ""]}>
+        <Table head={canExit ? ["Cód.", "Nome", "Unid.", "Preço de venda", "Categoria", "Saldo", "Situação", ""] : ["Cód.", "Nome", "Unid.", "Categoria", "Saldo", "Situação", ""]}>
           {list.map((p) => {
             const s = stockStatus(p);
             return (
@@ -80,6 +88,7 @@ export default function Mercadorias() {
                 <td className="px-3 py-2 font-mono">{p.code}</td>
                 <td className="px-3 py-2 font-medium">{p.name}</td>
                 <td className="px-3 py-2">{p.unit}</td>
+                {canExit && <td className="px-3 py-2">{prices[p.id] != null ? `${fmtBRL(prices[p.id])}/${p.unit}` : "—"}</td>}
                 <td className="px-3 py-2 text-slate-500">{p.category || "—"}</td>
                 <td className="px-3 py-2">{fmtQty(p.current_stock)}</td>
                 <td className="px-3 py-2">{p.active ? <Badge tone={s.tone}>{s.label}</Badge> : <Badge>Inativa</Badge>}</td>
@@ -108,6 +117,7 @@ export default function Mercadorias() {
               <Field label="Unidade de medida"><select className={inp} value={form.unit} onChange={(e) => setForm({ ...form, unit: e.target.value })}>{UNITS.map((u) => <option key={u}>{u}</option>)}</select></Field>
               <Field label="Estoque mínimo"><input className={inp} inputMode="decimal" value={form.min_stock} onChange={(e) => setForm({ ...form, min_stock: e.target.value })} /></Field>
             </div>
+            <Field label={`Preço de venda (R$ por ${form.unit})`} hint="Obrigatório. Alterações valem só para saídas futuras; o histórico não muda."><input className={inp} inputMode="decimal" placeholder="0,00" value={form.price} onChange={(e) => setForm({ ...form, price: e.target.value })} required /></Field>
             <Field label="Categoria"><input className={inp} value={form.category} onChange={(e) => setForm({ ...form, category: e.target.value })} /></Field>
             <Field label="Descrição / observações"><textarea className={inp} rows={3} value={form.description} onChange={(e) => setForm({ ...form, description: e.target.value })} /></Field>
             {!editId && <p className="text-xs text-slate-400">O estoque começa em zero. Use uma ENTRADA para lançar o saldo inicial.</p>}

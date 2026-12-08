@@ -59,3 +59,14 @@ export const ACTION_LABELS: Record<string, string> = {
   movimentacao_saida: "Saída registrada",
   movimentacao_estornada: "Movimentação estornada",
 };
+
+export const fmtBRL = (n: any) =>
+  n == null ? "—" : Number(n).toLocaleString("pt-BR", { style: "currency", currency: "BRL" });
+
+// Aceita "50", "50,5", "50.50", "1.250,00" e "R$ 50,00"; no máximo 2 casas decimais.
+export function parsePrice(s: string): number {
+  let t = String(s ?? "").trim().replace(/^R\$\s*/, "");
+  if (!t) return NaN;
+  if (t.includes(",")) t = t.replace(/\./g, "").replace(",", ".");
+  return /^\d+(\.\d{1,2})?$/.test(t) ? Number(t) : NaN;
+}

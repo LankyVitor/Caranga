@@ -5,6 +5,7 @@ import { supabase } from "@/lib/supabase";
 import { useAuth } from "@/lib/auth";
 import { Alert, Card, HBar, PageTitle, Spinner, Table, btnS, cx } from "@/components/ui";
 import PeriodPicker from "@/components/PeriodPicker";
+import ValoresReport from "@/components/ValoresReport";
 import { fmtQty, periodRange } from "@/lib/util";
 
 export default function Relatorios() {
@@ -87,6 +88,7 @@ export default function Relatorios() {
             </Table>
             {r.length === 0 && <p className="py-6 text-center text-sm text-slate-400">Sem mercadorias cadastradas.</p>}
           </Card>
+          <ValoresReport k={k} from={from} to={to} products={r} label={label} />
         </div>
       )}
     </>

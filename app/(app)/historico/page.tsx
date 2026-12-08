@@ -4,7 +4,9 @@ import { supabase } from "@/lib/supabase";
 import { useAuth } from "@/lib/auth";
 import { Alert, Badge, Card, PageTitle, Spinner, btnS, cx, inp } from "@/components/ui";
 import PeriodPicker from "@/components/PeriodPicker";
-import { fmtDate, fmtQty, periodRange, typeLabel, typeTone } from "@/lib/util";
+import { fmtBRL, fmtDate, fmtQty, periodRange, typeLabel, typeTone } from "@/lib/util";
+
+const one = (x: any) => (Array.isArray(x) ? x[0] : x);
 
 export default function Historico() {
   const { isManager } = useAuth();
@@ -26,7 +28,7 @@ export default function Historico() {
     setRows(null); setErr("");
     const { from: f, to: t } = periodRange(k, from, to);
     let q = supabase.from("movements")
-      .select("id,seq,type,command,notes,created_at,reversed_at,reverses_id,user_id,autor:profiles!movements_user_id_fkey(full_name),revisor:profiles!movements_reversed_by_fkey(full_name),movement_items(quantity,products(id,code,name,unit))")
+      .select("id,seq,type,command,notes,created_at,reversed_at,reverses_id,user_id,autor:profiles!movements_user_id_fkey(full_name),revisor:profiles!movements_reversed_by_fkey(full_name),movement_items(quantity,products(id,code,name,unit),movement_item_values(unit_price,line_total)),movement_totals(total_value)")
       .gte("created_at", f.toISOString()).lt("created_at", t.toISOString())
       .order("seq", { ascending: false }).limit(500);
     if (type) q = q.eq("type", type);
@@ -63,6 +65,9 @@ export default function Historico() {
           <input className={cx(inp, "max-w-[11rem]")} placeholder="Produto (nome/código)" value={prod} onChange={(e) => setProd(e.target.value)} />
         </div>
         {err && <Alert>{err}</Alert>}
+        {rows && list.some((m) => one(m.movement_totals)) && (
+          <div className="mb-3 rounded-lg bg-slate-100 px-3 py-2 text-sm">Valor das saídas listadas (sem estornadas): <b>{fmtBRL(list.filter((m) => m.type === "saida" && !m.reversed_at).reduce((s, m) => s + Math.round(Number(one(m.movement_totals)?.total_value || 0) * 100), 0) / 100)}</b></div>
+        )}
         {!rows ? <div className="flex justify-center py-10"><Spinner /></div> : list.length === 0 ? (
           <p className="py-6 text-center text-sm text-slate-400">Nenhuma movimentação encontrada.</p>
         ) : (
@@ -78,8 +83,19 @@ export default function Historico() {
                     <button className={cx(btnS, "ml-auto px-2 py-1 text-xs")} onClick={() => estornar(m)}>Estornar</button>
                   )}
                 </div>
-                <div className="mt-1 text-sm">
-                  {(m.movement_items || []).map((i: any) => `${i.products?.name} — ${fmtQty(i.quantity)} ${i.products?.unit}`).join(" · ")}
+                <div className="mt-1 space-y-0.5 text-sm">
+                  {(m.movement_items || []).map((i: any, idx: number) => {
+                    const v = one(i.movement_item_values);
+                    return (
+                      <div key={idx} className="flex justify-between gap-3">
+                        <span>{i.products?.name} — {fmtQty(i.quantity)} {i.products?.unit}{v && <span className="text-slate-400"> × {fmtBRL(v.unit_price)}</span>}</span>
+                        {v && <span>{fmtBRL(v.line_total)}</span>}
+                      </div>
+                    );
+                  })}
+                  {one(m.movement_totals) && (
+                    <div className="flex justify-between border-t border-slate-100 pt-1 font-semibold"><span>Total</span><span>{fmtBRL(one(m.movement_totals).total_value)}</span></div>
+                  )}
                 </div>
                 {(m.notes || m.command) && (
                   <div className="mt-0.5 text-xs text-slate-400">
