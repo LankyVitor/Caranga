@@ -14,6 +14,7 @@ export default function Movimentacao() {
   const [prev, setPrev] = useState<any>(null);
   const [key, setKey] = useState("");
   const [busy, setBusy] = useState(false);
+  const [okLarge, setOkLarge] = useState(false);
   const [msg, setMsg] = useState<{ k: "err" | "ok"; m: string } | null>(null);
   const [prods, setProds] = useState<any[]>([]);
   const [q, setQ] = useState("");
@@ -39,13 +40,13 @@ export default function Movimentacao() {
     const { data, error } = await supabase.rpc("preview_movement", { p_command: cmd, p_type: type });
     setBusy(false);
     if (error) { setMsg({ k: "err", m: error.message }); return; }
-    setPrev(data); setKey(crypto.randomUUID());
+    setPrev(data); setOkLarge(false); setKey(crypto.randomUUID());
   }
 
   async function confirmar() {
     if (!prev?.ok) return;
     setBusy(true);
-    const { data, error } = await supabase.rpc("register_movement", { p_command: cmd, p_type: type, p_notes: notes || null, p_key: key });
+    const { data, error } = await supabase.rpc("register_movement", { p_command: cmd, p_type: type, p_notes: notes || null, p_key: key, p_confirm_large: !!prev.has_large && okLarge });
     setBusy(false);
     if (error) { setMsg({ k: "err", m: error.message }); setPrev(null); return; }
     setMsg({ k: "ok", m: `Movimentação nº ${data.seq} registrada${data.duplicate ? " (já havia sido registrada)" : ""}.${data.total != null ? ` Valor total: ${fmtBRL(data.total)}.` : ""}` });
@@ -110,11 +111,17 @@ export default function Movimentacao() {
               {type === "saida" && prev.total != null && (
                 <div className="mt-3 flex items-center justify-between rounded-lg bg-slate-900 px-4 py-3 text-white"><span className="text-sm">Valor total da saída</span><b className="text-xl">{fmtBRL(prev.total)}</b></div>
               )}
+              {prev.has_large && (
+                <div className="mt-3 space-y-2">
+                  <Alert kind="warn">Há quantidade grande nesta operação (a partir de {fmtQty(prev.large_threshold)} por item). Confira os números antes de continuar.</Alert>
+                  <label className="flex items-center gap-2 text-sm"><input type="checkbox" checked={okLarge} onChange={(e) => setOkLarge(e.target.checked)} /> Confirmo que as quantidades estão corretas</label>
+                </div>
+              )}
               {prev.errors?.length > 0 && (
                 <div className="mt-3 space-y-2">{prev.errors.map((e: string, i: number) => <Alert key={i}>{e}</Alert>)}</div>
               )}
               <div className="mt-4 flex gap-2">
-                <button className={cx(btnP, "flex-1 py-3")} disabled={!prev.ok || busy} onClick={confirmar}>
+                <button className={cx(btnP, "flex-1 py-3")} disabled={!prev.ok || busy || (prev.has_large && !okLarge)} onClick={confirmar}>
                   {busy ? "Registrando..." : "Confirmar e registrar"}
                 </button>
                 <button className={btnS} onClick={() => setPrev(null)}>Cancelar</button>

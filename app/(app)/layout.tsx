@@ -45,6 +45,7 @@ export default function AppLayout({ children }: { children: React.ReactNode }) {
     { href: "/movimentacao", label: "Movimentação rápida", icon: "bolt", show: isManager || profile.can_register_exits },
     { href: "/estoque", label: "Estoque", icon: "box", show: true },
     { href: "/mercadorias", label: "Mercadorias", icon: "tag", show: true },
+    { href: "/inventario", label: "Inventário", icon: "check", show: isManager },
     { href: "/historico", label: "Histórico", icon: "clock", show: true },
     { href: "/relatorios", label: "Relatórios", icon: "chart", show: isManager },
     { href: "/comunicados", label: "Comunicados", icon: "bell", show: true, badge: unread },

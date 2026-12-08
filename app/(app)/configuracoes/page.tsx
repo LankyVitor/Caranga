@@ -3,6 +3,7 @@ import { useState } from "react";
 import { supabase } from "@/lib/supabase";
 import { useAuth } from "@/lib/auth";
 import { Alert, Badge, Card, Field, PageTitle, btnP, inp } from "@/components/ui";
+import LargeQtyCard from "@/components/LargeQtyCard";
 
 export default function Configuracoes() {
   const { profile, email, isManager } = useAuth();
@@ -38,6 +39,7 @@ export default function Configuracoes() {
             <button className={btnP}>Salvar senha</button>
           </form>
         </Card>
+        {isManager && <LargeQtyCard />}
       </div>
     </>
   );

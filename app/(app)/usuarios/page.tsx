@@ -4,6 +4,7 @@ import { supabase } from "@/lib/supabase";
 import { useAuth } from "@/lib/auth";
 import { Alert, Badge, Card, Field, PageTitle, Spinner, Table, btnP, btnS, cx, inp } from "@/components/ui";
 import { ACTION_LABELS, fmtDate } from "@/lib/util";
+import AuditTab from "@/components/AuditTab";
 
 const CODE_COLS = "id,code_hint,role,note,max_uses,uses,expires_at,revoked_at,created_at,used_by,used_at";
 
@@ -16,7 +17,7 @@ function codeStatus(c: any) {
 
 export default function Usuarios() {
   const { isManager, profile } = useAuth();
-  const [tab, setTab] = useState<"painel" | "usuarios" | "codigos">("painel");
+  const [tab, setTab] = useState<"painel" | "usuarios" | "codigos" | "auditoria">("painel");
   const [users, setUsers] = useState<any[] | null>(null);
   const [codes, setCodes] = useState<any[]>([]);
   const [acts, setActs] = useState<any[]>([]);
@@ -73,8 +74,8 @@ export default function Usuarios() {
   return (
     <>
       <PageTitle title="Usuários" sub="Painel administrativo" />
-      <div className="mb-4 grid grid-cols-3 rounded-lg bg-slate-200/60 p-1 text-sm sm:max-w-md">
-        {([["painel", "Painel"], ["usuarios", "Usuários"], ["codigos", "Códigos"]] as const).map(([k, l]) => (
+      <div className="mb-4 grid grid-cols-4 rounded-lg bg-slate-200/60 p-1 text-sm sm:max-w-lg">
+        {([["painel", "Painel"], ["usuarios", "Usuários"], ["codigos", "Códigos"], ["auditoria", "Auditoria"]] as const).map(([k, l]) => (
           <button key={k} onClick={() => setTab(k)} className={cx("rounded-md py-1.5 font-medium", tab === k ? "bg-white shadow-sm" : "text-slate-500")}>{l}</button>
         ))}
       </div>
@@ -168,6 +169,7 @@ export default function Usuarios() {
           </Card>
         </div>
       )}
+      {tab === "auditoria" && <AuditTab users={users} />}
     </>
   );
 }

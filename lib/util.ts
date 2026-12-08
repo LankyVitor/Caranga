@@ -7,8 +7,8 @@ export const fmtQty = (n: any) =>
 export const fmtDate = (s: string) =>
   new Date(s).toLocaleString("pt-BR", { dateStyle: "short", timeStyle: "short" });
 
-export const typeLabel = (t: string) => (t === "entrada" ? "Entrada" : t === "saida" ? "Saída" : "Estorno");
-export const typeTone = (t: string) => (t === "entrada" ? "green" : t === "saida" ? "red" : "amber");
+export const typeLabel = (t: string) => (t === "entrada" ? "Entrada" : t === "saida" ? "Saída" : t === "ajuste" ? "Ajuste" : "Estorno");
+export const typeTone = (t: string) => (t === "entrada" ? "green" : t === "saida" ? "red" : t === "ajuste" ? "blue" : "amber");
 
 export function stockStatus(p: { current_stock: any; min_stock: any }) {
   const s = Number(p.current_stock), m = Number(p.min_stock);
@@ -58,6 +58,21 @@ export const ACTION_LABELS: Record<string, string> = {
   movimentacao_entrada: "Entrada registrada",
   movimentacao_saida: "Saída registrada",
   movimentacao_estornada: "Movimentação estornada",
+  login: "Login",
+  usuario_ativo: "Usuário reativado",
+  usuario_inativo: "Usuário desativado",
+  usuario_bloqueado: "Usuário bloqueado",
+  mercadoria_desativada: "Mercadoria desativada",
+  mercadoria_reativada: "Mercadoria reativada",
+  preco_alterado: "Preço de venda alterado",
+  comunicado_publicado: "Comunicado publicado",
+  comunicado_editado: "Comunicado editado",
+  comunicado_excluido: "Comunicado excluído",
+  ajuste_estoque: "Ajuste de estoque",
+  inventario_iniciado: "Inventário iniciado",
+  inventario_concluido: "Inventário concluído",
+  inventario_cancelado: "Inventário cancelado",
+  configuracao_alterada: "Configuração alterada",
 };
 
 export const fmtBRL = (n: any) =>

@@ -24,7 +24,7 @@ export default function Login() {
     if (mode === "in") {
       const { error } = await supabase.auth.signInWithPassword({ email: email.trim(), password });
       if (error) setMsg({ k: "err", m: "E-mail ou senha incorretos." });
-      else { await refresh(); r.replace("/dashboard"); }
+      else { await supabase.rpc("log_login"); await refresh(); r.replace("/dashboard"); }
     } else {
       if (!name.trim()) { setMsg({ k: "err", m: "Informe seu nome." }); setBusy(false); return; }
       if (password.length < 8) { setMsg({ k: "err", m: "A senha deve ter pelo menos 8 caracteres." }); setBusy(false); return; }
@@ -38,7 +38,7 @@ export default function Login() {
       });
       if (error) {
         setMsg({ k: "err", m: error.message.includes("Database error") ? "Cadastro não autorizado. Verifique o código de autorização." : error.message });
-      } else if (data.session) { await refresh(); r.replace("/dashboard"); }
+      } else if (data.session) { await supabase.rpc("log_login"); await refresh(); r.replace("/dashboard"); }
       else setMsg({ k: "ok", m: "Conta criada! Confirme seu e-mail pelo link enviado e depois faça login." });
     }
     setBusy(false);

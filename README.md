@@ -32,3 +32,9 @@ Variáveis (públicas por desenho): `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUP
 
 ## Atualizar o sistema
 Faça commit e push na branch `main`: a Vercel publica automaticamente.
+
+## Inventário, ajustes, auditoria e proteções
+- **Inventário** (gerente): *Inventário → Iniciar conferência*. Informe as quantidades encontradas; o sistema calcula sobras, faltas e itens sem divergência. Para aplicar, é obrigatória uma justificativa e uma confirmação. Cada ajuste vira uma movimentação do tipo *Ajuste* (com quantidade anterior, nova e motivo) e **não altera nem apaga movimentações anteriores**. Ajustes não são estornáveis: corrija com um novo ajuste.
+- **Estornos** exigem justificativa. O registro original é preservado e quem estornou fica registrado.
+- **Quantidades grandes** (a partir do limite definido em *Configurações*; padrão 100 por item) exigem uma confirmação extra, validada também no banco.
+- **Auditoria** (gerente): *Usuários → Auditoria*. Registros com usuário, data, descrição e valores anteriores/novos. O banco impede alterar ou apagar esses registros. Tentativas de login com senha errada ficam nos logs de Auth do Supabase.

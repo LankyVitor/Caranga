@@ -28,7 +28,7 @@ export default function Historico() {
     setRows(null); setErr("");
     const { from: f, to: t } = periodRange(k, from, to);
     let q = supabase.from("movements")
-      .select("id,seq,type,command,notes,created_at,reversed_at,reverses_id,user_id,autor:profiles!movements_user_id_fkey(full_name),revisor:profiles!movements_reversed_by_fkey(full_name),movement_items(quantity,products(id,code,name,unit),movement_item_values(unit_price,line_total)),movement_totals(total_value)")
+      .select("id,seq,type,command,notes,created_at,reversed_at,reverses_id,user_id,autor:profiles!movements_user_id_fkey(full_name),revisor:profiles!movements_reversed_by_fkey(full_name),movement_items(quantity,products(id,code,name,unit),movement_item_values(unit_price,line_total),adjustment_items(previous_qty,counted_qty,delta,reason)),movement_totals(total_value)")
       .gte("created_at", f.toISOString()).lt("created_at", t.toISOString())
       .order("seq", { ascending: false }).limit(500);
     if (type) q = q.eq("type", type);
@@ -40,9 +40,10 @@ export default function Historico() {
   useEffect(() => { load(); }, [load]);
 
   async function estornar(m: any) {
-    const reason = window.prompt(`Estornar a movimentação nº ${m.seq}? Informe o motivo (opcional):`);
+    const reason = window.prompt(`Estornar a movimentação nº ${m.seq}? Informe a justificativa (obrigatória):`);
     if (reason === null) return;
-    const { error } = await supabase.rpc("reverse_movement", { p_movement_id: m.id, p_reason: reason || null });
+    if (reason.trim().length < 3) { alert("A justificativa é obrigatória (mínimo 3 caracteres)."); return; }
+    const { error } = await supabase.rpc("reverse_movement", { p_movement_id: m.id, p_reason: reason.trim() });
     if (error) { alert(error.message); return; }
     load();
   }
@@ -57,7 +58,7 @@ export default function Historico() {
         <div className="mb-4 flex flex-wrap gap-2">
           <PeriodPicker k={k} setK={setK} from={from} setFrom={setFrom} to={to} setTo={setTo} />
           <select className={cx(inp, "max-w-[9rem]")} value={type} onChange={(e) => setType(e.target.value)}>
-            <option value="">Todos os tipos</option><option value="entrada">Entradas</option><option value="saida">Saídas</option><option value="estorno">Estornos</option>
+            <option value="">Todos os tipos</option><option value="entrada">Entradas</option><option value="saida">Saídas</option><option value="ajuste">Ajustes</option><option value="estorno">Estornos</option>
           </select>
           <select className={cx(inp, "max-w-[11rem]")} value={user} onChange={(e) => setUser(e.target.value)}>
             <option value="">Todos os usuários</option>{users.map((u) => <option key={u.id} value={u.id}>{u.full_name}</option>)}
@@ -79,16 +80,17 @@ export default function Historico() {
                   <Badge tone={typeTone(m.type)}>{typeLabel(m.type)}</Badge>
                   {m.reversed_at && <Badge tone="amber">Estornada em {fmtDate(m.reversed_at)} por {m.revisor?.full_name}</Badge>}
                   <span className="text-xs text-slate-500">{fmtDate(m.created_at)} · {m.autor?.full_name}</span>
-                  {isManager && m.type !== "estorno" && !m.reversed_at && (
+                  {isManager && m.type !== "estorno" && m.type !== "ajuste" && !m.reversed_at && (
                     <button className={cx(btnS, "ml-auto px-2 py-1 text-xs")} onClick={() => estornar(m)}>Estornar</button>
                   )}
                 </div>
                 <div className="mt-1 space-y-0.5 text-sm">
                   {(m.movement_items || []).map((i: any, idx: number) => {
                     const v = one(i.movement_item_values);
+                    const ad = one(i.adjustment_items);
                     return (
                       <div key={idx} className="flex justify-between gap-3">
-                        <span>{i.products?.name} — {fmtQty(i.quantity)} {i.products?.unit}{v && <span className="text-slate-400"> × {fmtBRL(v.unit_price)}</span>}</span>
+                        <span>{i.products?.name} — {ad ? <>{fmtQty(ad.previous_qty)} → <b>{fmtQty(ad.counted_qty)}</b> {i.products?.unit} ({ad.delta > 0 ? "+" : ""}{fmtQty(ad.delta)}){ad.reason ? <span className="text-slate-400"> · {ad.reason}</span> : null}</> : <>{fmtQty(i.quantity)} {i.products?.unit}</>}{v && <span className="text-slate-400"> × {fmtBRL(v.unit_price)}</span>}</span>
                         {v && <span>{fmtBRL(v.line_total)}</span>}
                       </div>
                     );
