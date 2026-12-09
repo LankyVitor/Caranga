@@ -50,6 +50,7 @@ export default function AppLayout({ children }: { children: React.ReactNode }) {
     { href: "/historico", label: "Histórico", icon: "clock", show: true },
     { href: "/relatorios", label: "Relatórios", icon: "chart", show: isManager },
     { href: "/comunicados", label: "Comunicados", icon: "bell", show: true, badge: unread },
+    { href: "/exportar", label: "Exportar dados", icon: "down", show: isManager },
     { href: "/usuarios", label: "Usuários", icon: "users", show: isManager },
     { href: "/configuracoes", label: "Configurações", icon: "gear", show: true },
   ].filter((n) => n.show);

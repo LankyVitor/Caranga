@@ -4,6 +4,7 @@ import Link from "next/link";
 import { supabase } from "@/lib/supabase";
 import { useAuth } from "@/lib/auth";
 import { Alert, Badge, BarChart, Card, PageTitle, Spinner, Table } from "@/components/ui";
+import DashboardExtras from "@/components/DashboardExtras";
 import { fmtDate, fmtQty, relevant, typeLabel, typeTone } from "@/lib/util";
 
 export default function Dashboard() {
@@ -145,6 +146,7 @@ export default function Dashboard() {
           )}
         </Card>
       </div>
+      <DashboardExtras />
     </>
   );
 }

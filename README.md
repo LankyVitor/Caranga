@@ -48,3 +48,9 @@ Faça commit e push na branch `main`: a Vercel publica automaticamente.
 - **Inventário** em mercadoria com lotes: falta baixa os lotes de menor validade; sobra cria um lote "AJ" sem validade.
 - **Alertas:** dashboard e *Lotes e validade* destacam lotes vencidos e a vencer (prazo em *Configurações*, padrão 7 dias).
 - Desativar o controle de lotes arquiva os lotes (histórico preservado); mercadorias sem controle funcionam normalmente.
+
+## Busca, painel e exportação
+- **Estoque:** busca por nome/código, filtro por categoria e por situação (baixo/zerado), ordenação por código, nome, quantidade ou **validade mais próxima**, e atalho para as movimentações recentes.
+- **Dashboard:** estoque baixo/zerado, lotes a vencer/vencidos, últimas movimentações, ajustes recentes, mercadorias com mais saídas, **valor das saídas** no período (só quem pode ver valores) e atividades recentes (gerente).
+- **Exportar dados** (gerente): Excel completo (uma aba por assunto) e CSV individuais; cada exportação é auditada. **Não substitui backup**: veja `docs/BACKUP.md`.
+- **Leitor de código de barras:** leitores USB/Bluetooth que "digitam" o código funcionam nos campos de busca. O cadastro de códigos de barras nas mercadorias ainda não foi implementado (recurso futuro, sem substituir o código numérico).
