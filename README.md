@@ -38,3 +38,13 @@ Faça commit e push na branch `main`: a Vercel publica automaticamente.
 - **Estornos** exigem justificativa. O registro original é preservado e quem estornou fica registrado.
 - **Quantidades grandes** (a partir do limite definido em *Configurações*; padrão 100 por item) exigem uma confirmação extra, validada também no banco.
 - **Auditoria** (gerente): *Usuários → Auditoria*. Registros com usuário, data, descrição e valores anteriores/novos. O banco impede alterar ou apagar esses registros. Tentativas de login com senha errada ficam nos logs de Auth do Supabase.
+
+## Lotes e validade
+- **Ativar:** *Mercadorias → Ativar lotes* (por mercadoria; opcional). Se já houver estoque, ele vira um lote inicial.
+- **Entrada** de mercadoria com lotes: informe lote, fabricação, validade e observações na conferência. Não é possível receber lote já vencido. O mesmo lote só pode receber mais quantidade com a mesma validade.
+- **Saída:** baixa automática por **FEFO** (vence primeiro, sai primeiro). **Lotes vencidos nunca são usados**; para descartá-los use *Lotes → Ajustar / baixar* (vira movimentação de ajuste, com justificativa).
+- **Saldo consistente:** o banco confere, ao fim de cada operação, que a soma dos lotes é igual ao saldo da mercadoria; se divergir, a operação inteira é desfeita.
+- **Estorno** devolve a quantidade aos mesmos lotes. Estorno de entrada só é possível se o lote ainda não foi usado.
+- **Inventário** em mercadoria com lotes: falta baixa os lotes de menor validade; sobra cria um lote "AJ" sem validade.
+- **Alertas:** dashboard e *Lotes e validade* destacam lotes vencidos e a vencer (prazo em *Configurações*, padrão 7 dias).
+- Desativar o controle de lotes arquiva os lotes (histórico preservado); mercadorias sem controle funcionam normalmente.

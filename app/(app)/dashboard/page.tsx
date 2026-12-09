@@ -13,6 +13,7 @@ export default function Dashboard() {
   const [low, setLow] = useState<any[]>([]);
   const [series, setSeries] = useState<any[]>([]);
   const [ann, setAnn] = useState<any[]>([]);
+  const [lotsExp, setLotsExp] = useState<any[]>([]);
   const [err, setErr] = useState("");
 
   useEffect(() => {
@@ -30,6 +31,11 @@ export default function Dashboard() {
       ]);
       if (a.error) { setErr(a.error.message); return; }
       setS(a.data);
+      const st = await supabase.from("app_settings").select("value").eq("key", "expiry_warn_days").maybeSingle();
+      const lim = new Date(Date.now() + Number(st.data?.value ?? 7) * 86400000).toLocaleDateString("sv-SE");
+      const lx = await supabase.from("product_lots").select("lot_code,remaining_qty,expires_on,products(name,unit)")
+        .eq("archived", false).gt("remaining_qty", 0).lte("expires_on", lim).order("expires_on").limit(8);
+      setLotsExp(lx.data || []);
       setRecent(b.data || []);
       setLow((c.data || []).filter((p: any) => Number(p.current_stock) <= Number(p.min_stock)));
       const days: any[] = [];
@@ -54,6 +60,8 @@ export default function Dashboard() {
     { l: "Mercadorias ativas", v: s.products_total, t: "text-slate-900" },
     { l: "Estoque baixo", v: s.low_stock, t: "text-amber-600" },
     { l: "Sem estoque", v: s.zero_stock, t: "text-rose-600" },
+    { l: "Lotes a vencer", v: s.expiring_soon ?? 0, t: "text-amber-600" },
+    { l: "Lotes vencidos", v: s.expired ?? 0, t: "text-rose-600" },
     ...(isManager ? [
       { l: "Entradas (30 dias)", v: s.entries_30d, t: "text-emerald-600" },
       { l: "Saídas (30 dias)", v: s.exits_30d, t: "text-rose-600" },
@@ -68,7 +76,7 @@ export default function Dashboard() {
           Atenção: {s.zero_stock} sem estoque e {s.low_stock} com estoque baixo. <Link className="underline" href="/estoque">Ver estoque</Link>
         </Alert></div>
       )}
-      <div className="mb-5 grid grid-cols-2 gap-3 lg:grid-cols-5">
+      <div className="mb-5 grid grid-cols-2 gap-3 lg:grid-cols-4">
         {kpi.map((k) => (
           <div key={k.l} className="rounded-xl border border-slate-200 bg-white p-4 shadow-sm">
             <div className="text-xs text-slate-500">{k.l}</div>
@@ -109,6 +117,21 @@ export default function Dashboard() {
             </Table>
           )}
         </Card>
+        {lotsExp.length > 0 && (
+          <Card title="Validade: vencidos e a vencer" action={<Link href="/lotes" className="text-xs text-indigo-600">Ver lotes</Link>}>
+            <ul className="space-y-2 text-sm">
+              {lotsExp.map((l, i) => {
+                const vencido = l.expires_on < new Date().toLocaleDateString("sv-SE");
+                return (
+                  <li key={i} className="flex justify-between gap-2">
+                    <span>{l.products?.name} <span className="font-mono text-xs text-slate-400">{l.lot_code}</span></span>
+                    <span className={vencido ? "text-rose-600" : "text-amber-600"}>{new Date(l.expires_on + "T00:00:00").toLocaleDateString("pt-BR")} · {fmtQty(l.remaining_qty)} {l.products?.unit}</span>
+                  </li>
+                );
+              })}
+            </ul>
+          </Card>
+        )}
         <Card title="Precisam de reposição">
           {low.length === 0 ? <p className="text-sm text-slate-400">Tudo em níveis normais.</p> : (
             <ul className="space-y-2 text-sm">

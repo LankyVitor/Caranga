@@ -27,7 +27,7 @@ export default function Inventario() {
     setPast((c || []).filter((x: any) => x.status !== "aberta"));
     setCount(open);
     if (!open) { setItems([]); return; }
-    const { data } = await supabase.from("inventory_count_items").select("product_id,system_qty,counted_qty,reason,products(code,name,unit)").eq("count_id", open.id);
+    const { data } = await supabase.from("inventory_count_items").select("product_id,system_qty,counted_qty,reason,products(code,name,unit,track_lots)").eq("count_id", open.id);
     const sorted = (data || []).sort((a: any, b: any) => a.products.code - b.products.code);
     setItems(sorted);
     const v: any = {};
@@ -148,7 +148,7 @@ export default function Inventario() {
           {shown.map((r) => (
             <tr key={r.product_id}>
               <td className="px-3 py-2 font-mono">{r.products.code}</td>
-              <td className="px-3 py-2 font-medium">{r.products.name}</td>
+              <td className="px-3 py-2 font-medium">{r.products.name}{r.products.track_lots && <span className="ml-2"><Badge tone="indigo">Lotes</Badge></span>}</td>
               <td className="whitespace-nowrap px-3 py-2">{fmtQty(r.system_qty)} {r.products.unit}</td>
               <td className="px-3 py-2"><input className={cx(inp, "w-28 py-1", r.invalid && "border-rose-500")} inputMode="decimal" value={r.v.c} onChange={(e) => setVals({ ...vals, [r.product_id]: { ...r.v, c: e.target.value } })} placeholder="—" /></td>
               <td className="px-3 py-2 font-semibold">{r.diff === null ? "—" : r.diff === 0 ? <span className="text-slate-400">0</span> : r.diff > 0 ? <span className="text-emerald-600">+{fmtQty(r.diff)}</span> : <span className="text-rose-600">{fmtQty(r.diff)}</span>}</td>
@@ -162,7 +162,7 @@ export default function Inventario() {
           <button className={btnS} onClick={refresh} disabled={busy}>Atualizar saldos do sistema</button>
           <button className={btnP} onClick={review} disabled={busy || (rows.length > 0 && notCounted.length === rows.length)}>Revisar e aplicar ajustes</button>
         </div>
-        <p className="mt-2 text-xs text-slate-400">Mercadorias não contadas não são alteradas. Se o estoque mudar durante a conferência, use “Atualizar saldos do sistema”.</p>
+        <p className="mt-2 text-xs text-slate-400">Mercadorias não contadas não são alteradas. Em mercadorias com lotes, falta baixa os lotes de menor validade e sobra cria um lote “AJ” sem validade. Se o estoque mudar durante a conferência, use “Atualizar saldos do sistema”.</p>
       </Card>
 
       <Modal open={confirm} onClose={() => setConfirm(false)} title="Confirmar ajustes de estoque">

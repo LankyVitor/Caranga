@@ -16,6 +16,7 @@ export default function Mercadorias() {
   const [editId, setEditId] = useState<string | null>(null);
   const [err, setErr] = useState("");
   const [hist, setHist] = useState<any>(null);
+  const [lotM, setLotM] = useState<any>(null);
   const [prices, setPrices] = useState<Record<string, number>>({});
 
   const load = async () => {
@@ -70,6 +71,25 @@ export default function Mercadorias() {
     setHist({ p, rows: sorted });
   }
 
+  async function lotCtl(p: any) {
+    if (p.track_lots) {
+      if (!confirm(`Desativar o controle de lotes de "${p.name}"? Os lotes atuais serão arquivados (o histórico é mantido).`)) return;
+      const { error } = await supabase.rpc("set_lot_control", { p_product: p.id, p_enable: false });
+      if (error) alert(error.message);
+      load(); return;
+    }
+    if (Number(p.current_stock) > 0) { setLotM({ p, code: "INICIAL", exp: "" }); return; }
+    const { error } = await supabase.rpc("set_lot_control", { p_product: p.id, p_enable: true });
+    if (error) alert(error.message);
+    load();
+  }
+  async function enableLots(e: React.FormEvent) {
+    e.preventDefault();
+    const { error } = await supabase.rpc("set_lot_control", { p_product: lotM.p.id, p_enable: true, p_lot_code: lotM.code || null, p_expires_on: lotM.exp || null });
+    if (error) { alert(error.message); return; }
+    setLotM(null); load();
+  }
+
   const list = rows.filter((p) => (inactive || p.active) && (!q || String(p.code) === q.trim() || p.name.toLowerCase().includes(q.toLowerCase())));
 
   return (
@@ -86,7 +106,7 @@ export default function Mercadorias() {
             return (
               <tr key={p.id} className={p.active ? "" : "opacity-50"}>
                 <td className="px-3 py-2 font-mono">{p.code}</td>
-                <td className="px-3 py-2 font-medium">{p.name}</td>
+                <td className="px-3 py-2 font-medium">{p.name}{p.track_lots && <span className="ml-2"><Badge tone="indigo">Lotes</Badge></span>}</td>
                 <td className="px-3 py-2">{p.unit}</td>
                 {canExit && <td className="px-3 py-2">{prices[p.id] != null ? `${fmtBRL(prices[p.id])}/${p.unit}` : "—"}</td>}
                 <td className="px-3 py-2 text-slate-500">{p.category || "—"}</td>
@@ -96,6 +116,7 @@ export default function Mercadorias() {
                   <button className="mr-3 text-indigo-600" onClick={() => history(p)}>Histórico</button>
                   {isManager && <>
                     <button className="mr-3 text-indigo-600" onClick={() => openEdit(p)}>Editar</button>
+                    <button className="mr-3 text-indigo-600" onClick={() => lotCtl(p)}>{p.track_lots ? "Desativar lotes" : "Ativar lotes"}</button>
                     <button className="text-rose-600" onClick={() => toggle(p)}>{p.active ? "Desativar" : "Reativar"}</button>
                   </>}
                 </td>
@@ -146,6 +167,16 @@ export default function Mercadorias() {
               </ul>
             )}
           </>
+        )}
+      </Modal>
+      <Modal open={!!lotM} onClose={() => setLotM(null)} title={lotM ? `Ativar lotes — ${lotM.p.name}` : ""}>
+        {lotM && (
+          <form onSubmit={enableLots} className="space-y-3">
+            <p className="text-sm text-slate-500">O estoque atual ({fmtQty(lotM.p.current_stock)} {lotM.p.unit}) será registrado em um lote inicial. Informe a validade, se souber.</p>
+            <Field label="Identificação do lote inicial"><input className={inp} value={lotM.code} onChange={(e) => setLotM({ ...lotM, code: e.target.value })} /></Field>
+            <Field label="Validade (opcional)"><input type="date" className={inp} value={lotM.exp} onChange={(e) => setLotM({ ...lotM, exp: e.target.value })} /></Field>
+            <div className="flex justify-end gap-2"><button type="button" className={btnS} onClick={() => setLotM(null)}>Cancelar</button><button className={btnP}>Ativar</button></div>
+          </form>
         )}
       </Modal>
     </>

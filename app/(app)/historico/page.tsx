@@ -28,7 +28,7 @@ export default function Historico() {
     setRows(null); setErr("");
     const { from: f, to: t } = periodRange(k, from, to);
     let q = supabase.from("movements")
-      .select("id,seq,type,command,notes,created_at,reversed_at,reverses_id,user_id,autor:profiles!movements_user_id_fkey(full_name),revisor:profiles!movements_reversed_by_fkey(full_name),movement_items(quantity,products(id,code,name,unit),movement_item_values(unit_price,line_total),adjustment_items(previous_qty,counted_qty,delta,reason)),movement_totals(total_value)")
+      .select("id,seq,type,command,notes,created_at,reversed_at,reverses_id,user_id,autor:profiles!movements_user_id_fkey(full_name),revisor:profiles!movements_reversed_by_fkey(full_name),movement_items(quantity,products(id,code,name,unit),movement_item_values(unit_price,line_total),adjustment_items(previous_qty,counted_qty,delta,reason),movement_item_lots(qty_delta,product_lots(lot_code))),movement_totals(total_value)")
       .gte("created_at", f.toISOString()).lt("created_at", t.toISOString())
       .order("seq", { ascending: false }).limit(500);
     if (type) q = q.eq("type", type);
@@ -90,7 +90,7 @@ export default function Historico() {
                     const ad = one(i.adjustment_items);
                     return (
                       <div key={idx} className="flex justify-between gap-3">
-                        <span>{i.products?.name} — {ad ? <>{fmtQty(ad.previous_qty)} → <b>{fmtQty(ad.counted_qty)}</b> {i.products?.unit} ({ad.delta > 0 ? "+" : ""}{fmtQty(ad.delta)}){ad.reason ? <span className="text-slate-400"> · {ad.reason}</span> : null}</> : <>{fmtQty(i.quantity)} {i.products?.unit}</>}{v && <span className="text-slate-400"> × {fmtBRL(v.unit_price)}</span>}</span>
+                        <span>{i.products?.name} — {ad ? <>{fmtQty(ad.previous_qty)} → <b>{fmtQty(ad.counted_qty)}</b> {i.products?.unit} ({ad.delta > 0 ? "+" : ""}{fmtQty(ad.delta)}){ad.reason ? <span className="text-slate-400"> · {ad.reason}</span> : null}</> : <>{fmtQty(i.quantity)} {i.products?.unit}</>}{v && <span className="text-slate-400"> × {fmtBRL(v.unit_price)}</span>}{(i.movement_item_lots || []).length > 0 && <span className="text-slate-400"> · lote {(i.movement_item_lots || []).map((x: any) => `${one(x.product_lots)?.lot_code} (${x.qty_delta > 0 ? "+" : ""}${fmtQty(x.qty_delta)})`).join(", ")}</span>}</span>
                         {v && <span>{fmtBRL(v.line_total)}</span>}
                       </div>
                     );

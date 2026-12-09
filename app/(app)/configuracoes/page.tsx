@@ -4,6 +4,7 @@ import { supabase } from "@/lib/supabase";
 import { useAuth } from "@/lib/auth";
 import { Alert, Badge, Card, Field, PageTitle, btnP, inp } from "@/components/ui";
 import LargeQtyCard from "@/components/LargeQtyCard";
+import ExpiryDaysCard from "@/components/ExpiryDaysCard";
 
 export default function Configuracoes() {
   const { profile, email, isManager } = useAuth();
@@ -40,6 +41,7 @@ export default function Configuracoes() {
           </form>
         </Card>
         {isManager && <LargeQtyCard />}
+        {isManager && <ExpiryDaysCard />}
       </div>
     </>
   );

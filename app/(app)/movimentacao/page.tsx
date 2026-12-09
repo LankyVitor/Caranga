@@ -15,6 +15,7 @@ export default function Movimentacao() {
   const [key, setKey] = useState("");
   const [busy, setBusy] = useState(false);
   const [okLarge, setOkLarge] = useState(false);
+  const [lotsIn, setLotsIn] = useState<Record<string, any>>({});
   const [msg, setMsg] = useState<{ k: "err" | "ok"; m: string } | null>(null);
   const [prods, setProds] = useState<any[]>([]);
   const [q, setQ] = useState("");
@@ -40,13 +41,18 @@ export default function Movimentacao() {
     const { data, error } = await supabase.rpc("preview_movement", { p_command: cmd, p_type: type });
     setBusy(false);
     if (error) { setMsg({ k: "err", m: error.message }); return; }
+    const init: any = {};
+    const d0 = new Date();
+    const ymd = `${d0.getFullYear()}${String(d0.getMonth() + 1).padStart(2, "0")}${String(d0.getDate()).padStart(2, "0")}`;
+    (data.items || []).forEach((i: any) => { if (i.track_lots) init[i.code] = { lot_code: `L${ymd}`, expires_on: "", manufactured_on: "", notes: "" }; });
+    setLotsIn(init);
     setPrev(data); setOkLarge(false); setKey(crypto.randomUUID());
   }
 
   async function confirmar() {
     if (!prev?.ok) return;
     setBusy(true);
-    const { data, error } = await supabase.rpc("register_movement", { p_command: cmd, p_type: type, p_notes: notes || null, p_key: key, p_confirm_large: !!prev.has_large && okLarge });
+    const { data, error } = await supabase.rpc("register_movement", { p_command: cmd, p_type: type, p_notes: notes || null, p_key: key, p_confirm_large: !!prev.has_large && okLarge, p_lots: type === "entrada" ? Object.entries(lotsIn).map(([code, v]: any) => ({ code: Number(code), ...v })) : null });
     setBusy(false);
     if (error) { setMsg({ k: "err", m: error.message }); setPrev(null); return; }
     setMsg({ k: "ok", m: `Movimentação nº ${data.seq} registrada${data.duplicate ? " (já havia sido registrada)" : ""}.${data.total != null ? ` Valor total: ${fmtBRL(data.total)}.` : ""}` });
@@ -108,6 +114,34 @@ export default function Movimentacao() {
                   ))}
                 </Table>
               )}
+              {type === "entrada" && prev.items?.some((i: any) => i.track_lots) && (
+                <div className="mt-4 space-y-3">
+                  <h4 className="text-sm font-semibold text-slate-600">Dados dos lotes</h4>
+                  {prev.items.filter((i: any) => i.track_lots).map((i: any) => {
+                    const v = lotsIn[i.code] || { lot_code: "", expires_on: "", manufactured_on: "", notes: "" };
+                    const set = (k: string, val: string) => setLotsIn({ ...lotsIn, [i.code]: { ...v, [k]: val } });
+                    return (
+                      <div key={i.code} className="rounded-lg border border-slate-200 p-3">
+                        <div className="mb-2 text-sm font-medium">{i.code} · {i.name} — {fmtQty(i.quantity)} {i.unit}</div>
+                        <div className="grid gap-2 sm:grid-cols-4">
+                          <Field label="Lote"><input className={inp} value={v.lot_code} onChange={(e) => set("lot_code", e.target.value)} /></Field>
+                          <Field label="Fabricação"><input type="date" className={inp} value={v.manufactured_on} onChange={(e) => set("manufactured_on", e.target.value)} /></Field>
+                          <Field label="Validade"><input type="date" className={inp} value={v.expires_on} onChange={(e) => set("expires_on", e.target.value)} /></Field>
+                          <Field label="Observações"><input className={inp} value={v.notes} onChange={(e) => set("notes", e.target.value)} /></Field>
+                        </div>
+                      </div>
+                    );
+                  })}
+                </div>
+              )}
+              {type === "saida" && prev.items?.some((i: any) => i.lots?.length) && (
+                <div className="mt-3 rounded-lg bg-slate-50 p-3 text-xs text-slate-600">
+                  <b>Baixa por lote (vencimento mais próximo primeiro):</b>
+                  {prev.items.filter((i: any) => i.lots?.length).map((i: any) => (
+                    <div key={i.code} className="mt-1">{i.name}: {i.lots.map((l: any) => `${l.lot_code} (${fmtQty(l.qty)}${l.expires_on ? `, val. ${new Date(l.expires_on + "T00:00:00").toLocaleDateString("pt-BR")}` : ""})`).join(" · ")}</div>
+                  ))}
+                </div>
+              )}
               {type === "saida" && prev.total != null && (
                 <div className="mt-3 flex items-center justify-between rounded-lg bg-slate-900 px-4 py-3 text-white"><span className="text-sm">Valor total da saída</span><b className="text-xl">{fmtBRL(prev.total)}</b></div>
               )}
@@ -121,7 +155,7 @@ export default function Movimentacao() {
                 <div className="mt-3 space-y-2">{prev.errors.map((e: string, i: number) => <Alert key={i}>{e}</Alert>)}</div>
               )}
               <div className="mt-4 flex gap-2">
-                <button className={cx(btnP, "flex-1 py-3")} disabled={!prev.ok || busy || (prev.has_large && !okLarge)} onClick={confirmar}>
+                <button className={cx(btnP, "flex-1 py-3")} disabled={!prev.ok || busy || (prev.has_large && !okLarge) || (type === "entrada" && Object.values(lotsIn).some((v: any) => !String(v.lot_code).trim()))} onClick={confirmar}>
                   {busy ? "Registrando..." : "Confirmar e registrar"}
                 </button>
                 <button className={btnS} onClick={() => setPrev(null)}>Cancelar</button>
