@@ -23,7 +23,7 @@ Next.js (App Router) + TypeScript + Tailwind CSS + Supabase (PostgreSQL, Auth, R
 ## Primeiro gerente
 Um e-mail é liberado no banco (tabela `bootstrap_manager`). Quem criar a conta com esse e-mail vira gerente, sem código, e a liberação é apagada em seguida. Nenhuma senha é guardada no repositório.
 
-## Ambiente de desenvolvimento
+## Desenvolvimento local
 ```bash
 cp .env.example .env.local   # preencha URL e chave PUBLISHABLE do Supabase
 npm install
@@ -77,3 +77,16 @@ Faça commit e push na branch `main`: a Vercel publica automaticamente.
 - Gerente pode **corrigir o cliente** de uma saída (justificativa obrigatória; a identificação anterior fica na auditoria; não altera estoque, quantidades nem valores).
 - Relatórios: *Compras por cliente* (quantidade de compras, mercadorias, valor total, valor médio, última compra), com Excel e PDF. Os valores são saídas registradas, não pagamentos recebidos.
 - Os dados de cliente só aparecem para gerentes e funcionários com permissão de saída (imposto pelo banco).
+
+## Ambiente: somente produção
+- O **único ambiente oficial é a produção**: um projeto Supabase, um projeto Vercel (ligado ao repositório `LankyVitor/Caranga`, branch `main`) e o endereço atual da aplicação. Não há ambiente de desenvolvimento hospedado.
+- **Nunca** use dados fictícios no banco de produção. Novas funcionalidades são validadas por **testes locais ou automatizados** (por exemplo, rodando as funções puras do código em Node e `npm run dev` apontando para um banco local ou descartável criado só para o teste), sem manter um ambiente separado permanentemente hospedado.
+- Qualquer mudança no banco é aplicada por migração versionada (veja `docs/`), depois de conferir um backup (`docs/BACKUP.md`).
+- As variáveis de ambiente da Vercel (`NEXT_PUBLIC_SUPABASE_URL` e `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY`) apontam apenas para o projeto de produção.
+
+## Unidade de medida "Dúzia (dz)"
+- Disponível no cadastro/edição de mercadorias, ao lado de kg, g, unidade, litro, caixa, pacote e bandeja. Na tela aparece como **Dúzia** (seleção) e **dz** (tabelas).
+- **1 dz = 12 unidades.** O **preço de venda é por dúzia** e o **saldo é contado em dúzias**; o sistema **não converte** saldo nem preço. A equivalência em unidades aparece apenas como informação (prévia e histórico).
+- Aceita decimais (0,5 dz = 6 unidades; 1,5 dz; 2,5 dz) e funciona com estoque controlado ou não controlado, entradas, saídas, comando rápido, lotes, inventário, estornos, dashboard, relatórios e exportações.
+- Exemplo ilustrativo (não cadastrado): 20 dz a R$ 60,00/dz; `5*2` → 2 dz (= 24 unidades), R$ 120,00, restam 18 dz; `5*0,5` → 0,5 dz (= 6 unidades), R$ 30,00.
+- Para habilitar no banco existente, execute `docs/migracao-duzia.sql` uma vez.

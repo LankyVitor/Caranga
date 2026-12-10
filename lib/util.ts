@@ -1,8 +1,17 @@
-export const UNITS = ["kg", "g", "unidade", "litro", "caixa", "pacote", "bandeja"];
+export const UNITS = ["kg", "g", "unidade", "litro", "caixa", "pacote", "bandeja", "dz"];
 export const INT_UNITS = ["unidade", "caixa", "pacote", "bandeja"];
 
 export const fmtQty = (n: any) =>
   Number(n ?? 0).toLocaleString("pt-BR", { maximumFractionDigits: 3 });
+
+// Dúzia (dz): 1 dz = 12 unidades. Apenas informativo: nunca converte saldo nem preço.
+export const unitOption = (u: string) => (u === "dz" ? "Dúzia (dz)" : u);
+export const unitName = (u: string) => (u === "dz" ? "dúzia" : u);
+export const equiv = (u: string, q: any) => {
+  if (u !== "dz") return "";
+  const n = Math.round(Number(q) * 12 * 1000) / 1000;
+  return `${fmtQty(n)} ${n === 1 ? "unidade" : "unidades"}`;
+};
 
 export const fmtDate = (s: string) =>
   new Date(s).toLocaleString("pt-BR", { dateStyle: "short", timeStyle: "short" });

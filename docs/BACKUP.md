@@ -52,3 +52,6 @@ Segundo a documentação do Supabase:
 - Em *Lotes e validade*, conferir que o saldo dos lotes bate com o saldo das mercadorias.
 - Abrir *Usuários → Auditoria* e verificar os últimos registros.
 - Testar uma entrada e uma saída pequenas e estorná-las.
+
+## 7. Cópia de segurança interna (esquema `backup_pre_adendo`)
+Antes das mudanças estruturais de 09/12/2026 foi criada uma cópia dos dados no esquema `backup_pre_adendo`, dentro do próprio banco. Ela **não substitui** o backup do Supabase e pode ser removida quando você decidir (apague apenas com sua autorização).

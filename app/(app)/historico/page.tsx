@@ -5,7 +5,7 @@ import { useAuth } from "@/lib/auth";
 import { Alert, Badge, Card, Field, Modal, PageTitle, Spinner, Table, btnP, btnS, cx, inp } from "@/components/ui";
 import PeriodPicker from "@/components/PeriodPicker";
 import CustomerField from "@/components/CustomerField";
-import { fmtBRL, fmtQty, periodRange, typeLabel, typeTone } from "@/lib/util";
+import { equiv, fmtBRL, fmtQty, periodRange, typeLabel, typeTone } from "@/lib/util";
 
 const one = (x: any) => (Array.isArray(x) ? x[0] : x);
 const normKey = (s: string) => s.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().replace(/\s+/g, " ").trim().replace(/[%_\\]/g, "");
@@ -85,7 +85,7 @@ export default function Historico() {
         const v = one(i.movement_item_values); const ad = one(i.adjustment_items);
         return (
           <div key={idx} className="flex justify-between gap-3">
-            <span>{i.products?.name} — {ad ? <>{fmtQty(ad.previous_qty)} → <b>{fmtQty(ad.counted_qty)}</b> {i.products?.unit} ({ad.delta > 0 ? "+" : ""}{fmtQty(ad.delta)}){ad.reason ? <span className="text-slate-400"> · {ad.reason}</span> : null}</> : <>{fmtQty(i.quantity)} {i.products?.unit}</>}
+            <span>{i.products?.name} — {ad ? <>{fmtQty(ad.previous_qty)} → <b>{fmtQty(ad.counted_qty)}</b> {i.products?.unit} ({ad.delta > 0 ? "+" : ""}{fmtQty(ad.delta)}){ad.reason ? <span className="text-slate-400"> · {ad.reason}</span> : null}</> : <>{fmtQty(i.quantity)} {i.products?.unit}{i.products?.unit === "dz" && <span className="text-slate-400"> (= {equiv("dz", i.quantity)})</span>}</>}
               {v && <span className="text-slate-400"> × {fmtBRL(v.unit_price)}</span>}
               {i.products?.stock_controlled === false && <span className="ml-1 text-[11px] italic text-slate-400">(estoque não controlado)</span>}
               {(i.movement_item_lots || []).length > 0 && <span className="text-slate-400"> · lote {(i.movement_item_lots || []).map((x: any) => `${one(x.product_lots)?.lot_code} (${x.qty_delta > 0 ? "+" : ""}${fmtQty(x.qty_delta)})`).join(", ")}</span>}

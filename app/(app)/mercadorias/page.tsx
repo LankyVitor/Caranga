@@ -3,7 +3,7 @@ import { useEffect, useState } from "react";
 import { supabase } from "@/lib/supabase";
 import { useAuth } from "@/lib/auth";
 import { Alert, Badge, Card, Field, Modal, PageTitle, Spinner, Table, btnP, btnS, cx, inp } from "@/components/ui";
-import { UNITS, fmtBRL, fmtDate, fmtQty, parsePrice, stockStatus, typeLabel, typeTone } from "@/lib/util";
+import { UNITS, fmtBRL, fmtDate, fmtQty, parsePrice, stockStatus, typeLabel, typeTone, unitName, unitOption } from "@/lib/util";
 
 const empty = { code: "", name: "", unit: "kg", category: "", min_stock: "0", description: "", price: "", controlled: true };
 const num = (s: string) => Number(String(s).trim().replace(",", "."));
@@ -107,7 +107,7 @@ export default function Mercadorias() {
   const list = rows.filter((p) => (inactive || p.active)
     && (fc === "todas" || (fc === "controlada" ? p.stock_controlled : !p.stock_controlled))
     && (!q || String(p.code) === q.trim() || p.name.toLowerCase().includes(q.toLowerCase())));
-  const unitLabel = form?.unit || "kg";
+  const unitLabel = unitName(form?.unit || "kg");
 
   return (
     <>
@@ -155,7 +155,7 @@ export default function Mercadorias() {
               <div className="col-span-2"><Field label="Nome"><input className={inp} value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} required /></Field></div>
             </div>
             <div className="grid grid-cols-2 gap-3">
-              <Field label="Unidade de medida"><select className={inp} value={form.unit} onChange={(e) => setForm({ ...form, unit: e.target.value })}>{UNITS.map((u) => <option key={u}>{u}</option>)}</select></Field>
+              <Field label="Unidade de medida"><select className={inp} value={form.unit} onChange={(e) => setForm({ ...form, unit: e.target.value })}>{UNITS.map((u) => <option key={u} value={u}>{unitOption(u)}</option>)}</select></Field>
               <Field label={`Preço de venda (R$ por ${unitLabel})`}><input className={inp} inputMode="decimal" placeholder="0,00" value={form.price} onChange={(e) => setForm({ ...form, price: e.target.value })} required /></Field>
             </div>
             <Field label="Tipo de controle de estoque" hint={editId ? "Para mudar o tipo de controle use “Alterar tipo de controle” abaixo." : "Pode ser alterado depois pelo gerente."}>

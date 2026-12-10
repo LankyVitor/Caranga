@@ -3,7 +3,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { supabase } from "@/lib/supabase";
 import { useAuth } from "@/lib/auth";
 import { Alert, Card, Field, PageTitle, Table, btnP, btnS, cx, inp } from "@/components/ui";
-import { fmtBRL, fmtQty } from "@/lib/util";
+import { equiv, fmtBRL, fmtQty } from "@/lib/util";
 import CustomerField from "@/components/CustomerField";
 
 export default function Movimentacao() {
@@ -111,7 +111,7 @@ export default function Movimentacao() {
                     <tr key={i.code}>
                       <td className="px-3 py-2 font-mono">{i.code}</td>
                       <td className="px-3 py-2">{i.name || "—"}</td>
-                      <td className="px-3 py-2 font-medium">{fmtQty(i.quantity)} {i.unit}</td>
+                      <td className="px-3 py-2 font-medium">{fmtQty(i.quantity)} {i.unit}{i.unit === "dz" && <div className="text-xs font-normal text-slate-500">= {equiv(i.unit, i.quantity)}</div>}</td>
                       {type === "saida" && <><td className="px-3 py-2">{fmtBRL(i.unit_price)}</td><td className="px-3 py-2 font-semibold">{fmtBRL(i.line_total)}</td></>}
                       <td className="px-3 py-2">{i.name ? (i.controlled === false ? <span className="text-xs italic text-slate-500">Estoque não controlado</span> : fmtQty(i.current_stock)) : "—"}</td>
                       <td className="px-3 py-2">{i.controlled === false ? "—" : i.new_stock != null ? fmtQty(i.new_stock) : "—"}</td>
