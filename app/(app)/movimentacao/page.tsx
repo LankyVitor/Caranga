@@ -4,6 +4,7 @@ import { supabase } from "@/lib/supabase";
 import { useAuth } from "@/lib/auth";
 import { Alert, Card, Field, PageTitle, Table, btnP, btnS, cx, inp } from "@/components/ui";
 import { fmtBRL, fmtQty } from "@/lib/util";
+import CustomerField from "@/components/CustomerField";
 
 export default function Movimentacao() {
   const { isManager, canExit } = useAuth();
@@ -11,6 +12,7 @@ export default function Movimentacao() {
   const [type, setType] = useState<"entrada" | "saida">("saida");
   const [cmd, setCmd] = useState("");
   const [notes, setNotes] = useState("");
+  const [customer, setCustomer] = useState("");
   const [prev, setPrev] = useState<any>(null);
   const [key, setKey] = useState("");
   const [busy, setBusy] = useState(false);
@@ -52,11 +54,11 @@ export default function Movimentacao() {
   async function confirmar() {
     if (!prev?.ok) return;
     setBusy(true);
-    const { data, error } = await supabase.rpc("register_movement", { p_command: cmd, p_type: type, p_notes: notes || null, p_key: key, p_confirm_large: !!prev.has_large && okLarge, p_lots: type === "entrada" ? Object.entries(lotsIn).map(([code, v]: any) => ({ code: Number(code), ...v })) : null });
+    const { data, error } = await supabase.rpc("register_movement", { p_command: cmd, p_type: type, p_notes: notes || null, p_key: key, p_confirm_large: !!prev.has_large && okLarge, p_customer: type === "saida" ? (customer.trim() || null) : null, p_lots: type === "entrada" ? Object.entries(lotsIn).map(([code, v]: any) => ({ code: Number(code), ...v })) : null });
     setBusy(false);
     if (error) { setMsg({ k: "err", m: error.message }); setPrev(null); return; }
     setMsg({ k: "ok", m: `Movimentação nº ${data.seq} registrada${data.duplicate ? " (já havia sido registrada)" : ""}.${data.total != null ? ` Valor total: ${fmtBRL(data.total)}.` : ""}` });
-    setCmd(""); setNotes(""); setPrev(null);
+    setCmd(""); setNotes(""); setCustomer(""); setPrev(null);
     loadProds(); ref.current?.focus();
   }
 
@@ -91,6 +93,7 @@ export default function Movimentacao() {
                     onClick={() => change(k === "⌫" ? cmd.slice(0, -1) : cmd + k)}>{k}</button>
                 ))}
               </div>
+              {type === "saida" && <CustomerField value={customer} onChange={setCustomer} />}
               <Field label="Observações (opcional)"><input className={inp} value={notes} onChange={(e) => setNotes(e.target.value)} maxLength={300} /></Field>
               <button className={cx(btnP, "w-full py-3")} disabled={busy || !cmd.trim()}>Conferir</button>
             </form>
@@ -100,6 +103,8 @@ export default function Movimentacao() {
 
           {prev && (
             <Card title={`Conferência — ${type === "entrada" ? "Entrada" : "Saída"}`}>
+              {type === "saida" && <div className="mb-3 rounded-lg bg-slate-50 px-3 py-2 text-sm"><b>Cliente:</b> {customer.trim() || <span className="italic text-slate-500">Cliente não identificado</span>}</div>}
+              {notes.trim() && <div className="mb-3 rounded-lg bg-slate-50 px-3 py-2 text-sm"><b>Observações:</b> {notes}</div>}
               {prev.items?.length > 0 && (
                 <Table head={type === "saida" ? ["Cód.", "Mercadoria", "Quantidade", "Preço unit.", "Valor", "Estoque atual", "Estoque após"] : ["Cód.", "Mercadoria", "Quantidade", "Estoque atual", "Estoque após"]}>
                   {prev.items.map((i: any) => (
@@ -108,8 +113,8 @@ export default function Movimentacao() {
                       <td className="px-3 py-2">{i.name || "—"}</td>
                       <td className="px-3 py-2 font-medium">{fmtQty(i.quantity)} {i.unit}</td>
                       {type === "saida" && <><td className="px-3 py-2">{fmtBRL(i.unit_price)}</td><td className="px-3 py-2 font-semibold">{fmtBRL(i.line_total)}</td></>}
-                      <td className="px-3 py-2">{i.current_stock != null ? fmtQty(i.current_stock) : "—"}</td>
-                      <td className="px-3 py-2">{i.new_stock != null ? fmtQty(i.new_stock) : "—"}</td>
+                      <td className="px-3 py-2">{i.name ? (i.controlled === false ? <span className="text-xs italic text-slate-500">Estoque não controlado</span> : fmtQty(i.current_stock)) : "—"}</td>
+                      <td className="px-3 py-2">{i.controlled === false ? "—" : i.new_stock != null ? fmtQty(i.new_stock) : "—"}</td>
                     </tr>
                   ))}
                 </Table>
@@ -143,7 +148,7 @@ export default function Movimentacao() {
                 </div>
               )}
               {type === "saida" && prev.total != null && (
-                <div className="mt-3 flex items-center justify-between rounded-lg bg-slate-900 px-4 py-3 text-white"><span className="text-sm">Valor total da saída</span><b className="text-xl">{fmtBRL(prev.total)}</b></div>
+                <div className="mt-3 flex items-center justify-between rounded-lg bg-brand-navy px-4 py-3 text-white"><span className="text-sm">Valor total da saída</span><b className="text-xl">{fmtBRL(prev.total)}</b></div>
               )}
               {prev.has_large && (
                 <div className="mt-3 space-y-2">

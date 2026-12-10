@@ -4,6 +4,8 @@ import { useRouter } from "next/navigation";
 import { supabase } from "@/lib/supabase";
 import { useAuth } from "@/lib/auth";
 import { Alert, Field, btnP, cx, inp } from "@/components/ui";
+import Logo from "@/components/Logo";
+import { BRAND } from "@/lib/brand";
 
 export default function Login() {
   const r = useRouter();
@@ -45,10 +47,13 @@ export default function Login() {
   }
 
   return (
-    <div className="flex min-h-screen items-center justify-center bg-gradient-to-br from-slate-900 to-indigo-900 p-4">
+    <div className="flex min-h-screen items-center justify-center bg-gradient-to-br from-brand-navy to-brand-navy-light p-4">
       <div className="w-full max-w-sm rounded-2xl bg-white p-6 shadow-xl">
-        <h1 className="mb-1 text-2xl font-semibold text-slate-900">Estoque</h1>
-        <p className="mb-5 text-sm text-slate-500">Controle de mercadorias e movimentações</p>
+        <div className="mb-5 flex flex-col items-center text-center">
+          <Logo size={120} />
+          <h1 className="mt-3 text-xl font-bold text-brand-navy">{BRAND.name}</h1>
+          <p className="text-sm text-slate-500">{BRAND.subtitle}</p>
+        </div>
         <div className="mb-5 grid grid-cols-2 rounded-lg bg-slate-100 p-1 text-sm">
           {(["in", "up"] as const).map((m) => (
             <button key={m} type="button" onClick={() => { setMode(m); setMsg(null); }}

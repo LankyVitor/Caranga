@@ -6,6 +6,8 @@ import { useAuth } from "@/lib/auth";
 import { supabase } from "@/lib/supabase";
 import { Icon, Spinner, cx, btnS } from "@/components/ui";
 import { relevant } from "@/lib/util";
+import Logo from "@/components/Logo";
+import { BRAND } from "@/lib/brand";
 
 export default function AppLayout({ children }: { children: React.ReactNode }) {
   const { loading, profile, isManager, signOut } = useAuth();
@@ -56,13 +58,13 @@ export default function AppLayout({ children }: { children: React.ReactNode }) {
   ].filter((n) => n.show);
 
   const side = (
-    <div className="flex h-full flex-col bg-slate-900 text-slate-200">
-      <div className="px-5 py-5 text-lg font-semibold tracking-tight text-white">Estoque</div>
+    <div className="flex h-full flex-col bg-brand-navy text-slate-200">
+      <div className="flex items-center gap-3 px-5 py-5"><Logo size={44} /><div><div className="text-sm font-bold leading-tight text-white">{BRAND.name}</div><div className="text-[11px] leading-tight text-slate-300">{BRAND.subtitle}</div></div></div>
       <nav className="flex-1 space-y-1 px-3">
         {nav.map((n) => {
           const on = path === n.href || path.startsWith(n.href + "/");
           return (
-            <Link key={n.href} href={n.href} className={cx("flex items-center gap-3 rounded-lg px-3 py-2.5 text-sm transition", on ? "bg-indigo-600 text-white" : "hover:bg-slate-800")}>
+            <Link key={n.href} href={n.href} className={cx("flex items-center gap-3 rounded-lg px-3 py-2.5 text-sm transition", on ? "bg-brand-orange font-semibold text-brand-navy" : "hover:bg-brand-navy-light")}>
               <Icon name={n.icon} className="h-5 w-5 shrink-0" />
               <span className="flex-1">{n.label}</span>
               {!!(n as any).badge && <span className="rounded-full bg-rose-500 px-2 py-0.5 text-xs text-white">{(n as any).badge}</span>}
@@ -70,7 +72,7 @@ export default function AppLayout({ children }: { children: React.ReactNode }) {
           );
         })}
       </nav>
-      <div className="border-t border-slate-800 p-4">
+      <div className="border-t border-white/10 p-4">
         <div className="truncate text-sm font-medium text-white">{profile.full_name}</div>
         <div className="mb-3 text-xs text-slate-400">{isManager ? "Gerente" : "Funcionário"}</div>
         <button onClick={async () => { await signOut(); r.replace("/login"); }} className="flex items-center gap-2 text-sm text-slate-300 hover:text-white">
@@ -91,7 +93,7 @@ export default function AppLayout({ children }: { children: React.ReactNode }) {
       )}
       <header className="sticky top-0 z-20 flex items-center gap-3 border-b border-slate-200 bg-white px-4 py-3 lg:hidden">
         <button onClick={() => setOpen(true)} aria-label="Abrir menu" className="rounded p-1 hover:bg-slate-100"><Icon name="menu" /></button>
-        <span className="font-semibold">Estoque</span>
+        <Logo size={30} /><span className="text-sm font-bold text-brand-navy">{BRAND.name}</span>
         {unread > 0 && <span className="ml-auto rounded-full bg-rose-500 px-2 py-0.5 text-xs text-white">{unread} novo(s)</span>}
       </header>
       <main className="px-4 py-6 lg:ml-64 lg:px-8">

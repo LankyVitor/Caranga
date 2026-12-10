@@ -10,7 +10,8 @@ export const fmtDate = (s: string) =>
 export const typeLabel = (t: string) => (t === "entrada" ? "Entrada" : t === "saida" ? "Saída" : t === "ajuste" ? "Ajuste" : "Estorno");
 export const typeTone = (t: string) => (t === "entrada" ? "green" : t === "saida" ? "red" : t === "ajuste" ? "blue" : "amber");
 
-export function stockStatus(p: { current_stock: any; min_stock: any }) {
+export function stockStatus(p: { current_stock: any; min_stock: any; stock_controlled?: boolean }) {
+  if (p.stock_controlled === false || p.current_stock == null) return { key: "nc", label: "Não controlado", tone: "slate" };
   const s = Number(p.current_stock), m = Number(p.min_stock);
   if (s <= 0) return { key: "zerado", label: "Zerado", tone: "red" };
   if (s <= m) return { key: "baixo", label: "Baixo", tone: "amber" };
@@ -59,6 +60,10 @@ export const ACTION_LABELS: Record<string, string> = {
   movimentacao_saida: "Saída registrada",
   movimentacao_estornada: "Movimentação estornada",
   login: "Login",
+  controle_estoque_ativado: "Estoque passou a ser controlado",
+  controle_estoque_desativado: "Estoque deixou de ser controlado",
+  cliente_corrigido: "Cliente da saída corrigido",
+  estorno_sem_ajuste_saldo: "Estorno sem ajuste de saldo",
   exportacao_dados: "Exportação de dados",
   controle_lotes_ativado: "Controle de lotes ativado",
   controle_lotes_desativado: "Controle de lotes desativado",

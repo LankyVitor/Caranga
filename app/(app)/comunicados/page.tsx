@@ -64,7 +64,7 @@ export default function Comunicados() {
         {list.map((a) => {
           const unread = relevant(a, profile as any) && !reads.has(a.id);
           return (
-            <div key={a.id} className={cx("rounded-xl border bg-white p-4 shadow-sm", unread ? "border-indigo-300 ring-1 ring-indigo-200" : "border-slate-200", a.archived && "opacity-60")}>
+            <div key={a.id} className={cx("rounded-xl border bg-white p-4 shadow-sm", unread ? "border-brand-orange ring-1 ring-brand-orange/30" : "border-slate-200", a.archived && "opacity-60")}>
               <div className="mb-1 flex flex-wrap items-center gap-2">
                 {a.pinned && <Badge tone="indigo">Fixado</Badge>}
                 {a.priority !== "normal" && <Badge tone={a.priority === "urgente" ? "red" : "amber"}>{a.priority}</Badge>}
@@ -72,14 +72,14 @@ export default function Comunicados() {
                 {a.archived && <Badge>Arquivado</Badge>}
                 {isManager && <Badge>{AUD[a.audience]}</Badge>}
               </div>
-              <h3 className="font-semibold text-slate-900">{a.title}</h3>
+              <h3 className="font-semibold text-brand-navy">{a.title}</h3>
               <p className="mt-1 whitespace-pre-wrap text-sm text-slate-700">{a.body}</p>
               <div className="mt-3 flex flex-wrap items-center gap-3 text-xs text-slate-400">
                 <span>{fmtDate(a.created_at)} · {a.autor?.full_name}</span>
-                {unread && <button className="text-indigo-600" onClick={() => markRead(a.id)}>Marcar como lido</button>}
+                {unread && <button className="text-brand-orange-text" onClick={() => markRead(a.id)}>Marcar como lido</button>}
                 {isManager && <>
-                  <button className="text-indigo-600" onClick={() => patch(a.id, { pinned: !a.pinned })}>{a.pinned ? "Desafixar" : "Fixar"}</button>
-                  <button className="text-indigo-600" onClick={() => patch(a.id, { archived: !a.archived })}>{a.archived ? "Desarquivar" : "Arquivar"}</button>
+                  <button className="text-brand-orange-text" onClick={() => patch(a.id, { pinned: !a.pinned })}>{a.pinned ? "Desafixar" : "Fixar"}</button>
+                  <button className="text-brand-orange-text" onClick={() => patch(a.id, { archived: !a.archived })}>{a.archived ? "Desarquivar" : "Arquivar"}</button>
                   <button className="text-rose-600" onClick={() => remove(a.id)}>Excluir</button>
                 </>}
               </div>

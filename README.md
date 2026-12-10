@@ -1,4 +1,6 @@
-# Estoque — sistema web de mercadorias e controle de estoque
+# Caranguejo do Messias — Sistema de Gestão de Estoque
+
+Sistema web de mercadorias, controle de estoque, saídas e clientes do **Caranguejo do Messias**.
 
 Next.js (App Router) + TypeScript + Tailwind CSS + Supabase (PostgreSQL, Auth, RLS). Hospedagem: Vercel.
 
@@ -54,3 +56,24 @@ Faça commit e push na branch `main`: a Vercel publica automaticamente.
 - **Dashboard:** estoque baixo/zerado, lotes a vencer/vencidos, últimas movimentações, ajustes recentes, mercadorias com mais saídas, **valor das saídas** no período (só quem pode ver valores) e atividades recentes (gerente).
 - **Exportar dados** (gerente): Excel completo (uma aba por assunto) e CSV individuais; cada exportação é auditada. **Não substitui backup**: veja `docs/BACKUP.md`.
 - **Leitor de código de barras:** leitores USB/Bluetooth que "digitam" o código funcionam nos campos de busca. O cadastro de códigos de barras nas mercadorias ainda não foi implementado (recurso futuro, sem substituir o código numérico).
+
+## Identidade visual e nome do aplicativo
+- Nome: **Caranguejo do Messias** (subtítulo: *Sistema de Gestão de Estoque*), definido em `lib/brand.ts`.
+- Cores da marca centralizadas em `tailwind.config.js` (`brand.navy #17213D`, `brand.orange #F0781E`, `brand.dark #292929`, `brand.light #F2F2F2`). Para mudar a identidade, altere só esse arquivo e `lib/brand.ts`.
+- Logo original em `public/logo.png` (e favicon/ícones em `app/icon.png`, `app/apple-icon.png`, `public/icon-*.png`); a logo para PDFs fica em `lib/logo.ts`.
+- O app tem `manifest` (PWA): em muitos celulares é possível "Adicionar à tela inicial" com o nome e o ícone da marca.
+
+## Tipo de controle de estoque por mercadoria
+- **Estoque controlado:** tem saldo, estoque mínimo, alertas, inventário, ajustes e (opcional) lotes; saída acima do saldo é bloqueada.
+- **Estoque não controlado:** sem saldo (o banco guarda *nulo*, nunca zero), sem mínimo, sem alertas, fora do inventário e sem bloqueio por falta de saldo. Entradas e saídas continuam registradas, com preço e valores, e aparecem nos relatórios de movimentações e valores.
+- Só o **gerente** altera o tipo (Mercadorias → Editar → *Alterar tipo de controle*). De controlado para não controlado: confirmação, o último saldo conhecido vai para a auditoria e lotes são arquivados. De não controlado para controlado: exige quantidade inicial real e mínimo (as movimentações antigas **não** entram no cálculo).
+- **Estornos após mudar o tipo de controle:** movimentações feitas antes da mudança não ajustam o saldo atual. O estorno exige uma confirmação administrativa explícita, que fica registrada na auditoria.
+- Comando rápido: `1*5+2*3+3*2+4*4` mistura mercadorias controladas e não controladas; a operação é tudo-ou-nada.
+
+## Clientes nas saídas
+- Campo opcional **Identificação do cliente** (texto livre, com sugestões de nomes já usados, sem acento/maiúsculas). Sem cadastro prévio e sem dados pessoais. Sem preenchimento aparece "Cliente não identificado". Vale só para saídas.
+- O mesmo nome com outra grafia (maiúsculas, acentos, espaços) é unificado; nomes apenas parecidos **não** são unidos.
+- Histórico: coluna **Cliente** (computador) e cartões com o cliente em destaque (celular); busca e filtro por cliente, período e mercadoria, com resumo de compras e valores.
+- Gerente pode **corrigir o cliente** de uma saída (justificativa obrigatória; a identificação anterior fica na auditoria; não altera estoque, quantidades nem valores).
+- Relatórios: *Compras por cliente* (quantidade de compras, mercadorias, valor total, valor médio, última compra), com Excel e PDF. Os valores são saídas registradas, não pagamentos recebidos.
+- Os dados de cliente só aparecem para gerentes e funcionários com permissão de saída (imposto pelo banco).

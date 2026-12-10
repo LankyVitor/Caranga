@@ -4,11 +4,11 @@ import React from "react";
 export const cx = (...a: any[]) => a.filter(Boolean).join(" ");
 export const btn =
   "inline-flex items-center justify-center gap-2 rounded-lg px-3.5 py-2 text-sm font-medium transition disabled:opacity-50 disabled:cursor-not-allowed";
-export const btnP = btn + " bg-indigo-600 text-white hover:bg-indigo-700";
+export const btnP = btn + " bg-brand-orange text-brand-navy font-semibold hover:bg-brand-orange-dark";
 export const btnS = btn + " border border-slate-300 bg-white text-slate-700 hover:bg-slate-50";
 export const btnD = btn + " bg-rose-600 text-white hover:bg-rose-700";
 export const inp =
-  "w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm outline-none focus:border-indigo-500 focus:ring-2 focus:ring-indigo-200 disabled:bg-slate-100";
+  "w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm outline-none focus:border-brand-orange focus:ring-2 focus:ring-brand-orange/30 disabled:bg-slate-100";
 
 const ICONS: Record<string, string> = {
   home: "M3 12l9-9 9 9M5 10v10h14V10",
@@ -35,7 +35,7 @@ export function Icon({ name, className = "h-5 w-5" }: { name: string; className?
 }
 
 export function Spinner() {
-  return <div className="h-6 w-6 animate-spin rounded-full border-2 border-slate-300 border-t-indigo-600" />;
+  return <div className="h-6 w-6 animate-spin rounded-full border-2 border-slate-300 border-t-brand-orange" />;
 }
 
 const TONES: Record<string, string> = {
@@ -43,7 +43,7 @@ const TONES: Record<string, string> = {
   amber: "bg-amber-100 text-amber-800",
   red: "bg-rose-100 text-rose-700",
   slate: "bg-slate-100 text-slate-600",
-  indigo: "bg-indigo-100 text-indigo-700",
+  indigo: "bg-orange-100 text-brand-orange-text",
   blue: "bg-sky-100 text-sky-700",
 };
 export function Badge({ tone = "slate", children }: { tone?: string; children: React.ReactNode }) {
@@ -68,7 +68,7 @@ export function PageTitle({ title, sub, action }: any) {
   return (
     <div className="mb-5 flex flex-wrap items-end justify-between gap-3">
       <div>
-        <h1 className="text-xl font-semibold text-slate-900">{title}</h1>
+        <h1 className="text-xl font-semibold text-brand-navy">{title}</h1>
         {sub && <p className="text-sm text-slate-500">{sub}</p>}
       </div>
       {action}
@@ -137,7 +137,7 @@ export function BarChart({ data }: { data: { label: string; a: number; b: number
   );
 }
 
-export function HBar({ items, color = "bg-indigo-500" }: { items: { label: string; value: number; text: string }[]; color?: string }) {
+export function HBar({ items, color = "bg-brand-orange" }: { items: { label: string; value: number; text: string }[]; color?: string }) {
   const max = Math.max(1, ...items.map((i) => i.value));
   if (!items.length) return <p className="text-sm text-slate-400">Sem dados no período.</p>;
   return (

@@ -5,19 +5,22 @@ import { useAuth } from "@/lib/auth";
 import { Alert, Badge, Card, Field, Modal, PageTitle, Spinner, Table, btnP, btnS, cx, inp } from "@/components/ui";
 import { UNITS, fmtBRL, fmtDate, fmtQty, parsePrice, stockStatus, typeLabel, typeTone } from "@/lib/util";
 
-const empty = { code: "", name: "", unit: "kg", category: "", min_stock: "0", description: "", price: "" };
+const empty = { code: "", name: "", unit: "kg", category: "", min_stock: "0", description: "", price: "", controlled: true };
+const num = (s: string) => Number(String(s).trim().replace(",", "."));
 
 export default function Mercadorias() {
   const { isManager, canExit } = useAuth();
   const [rows, setRows] = useState<any[] | null>(null);
+  const [prices, setPrices] = useState<Record<string, number>>({});
   const [q, setQ] = useState("");
   const [inactive, setInactive] = useState(false);
+  const [fc, setFc] = useState("todas");
   const [form, setForm] = useState<any>(null);
   const [editId, setEditId] = useState<string | null>(null);
   const [err, setErr] = useState("");
   const [hist, setHist] = useState<any>(null);
   const [lotM, setLotM] = useState<any>(null);
-  const [prices, setPrices] = useState<Record<string, number>>({});
+  const [ctlM, setCtlM] = useState<any>(null);
 
   const load = async () => {
     const { data } = await supabase.from("products").select("*").order("code");
@@ -36,23 +39,22 @@ export default function Mercadorias() {
   }
   function openEdit(p: any) {
     setEditId(p.id); setErr("");
-    setForm({ code: String(p.code), name: p.name, unit: p.unit, category: p.category || "", min_stock: String(p.min_stock), description: p.description || "", price: prices[p.id] != null ? String(prices[p.id]).replace(".", ",") : "" });
+    setForm({ code: String(p.code), name: p.name, unit: p.unit, category: p.category || "", min_stock: p.stock_controlled ? String(p.min_stock) : "", description: p.description || "",
+      price: prices[p.id] != null ? String(prices[p.id]).replace(".", ",") : "", controlled: p.stock_controlled });
   }
   async function save(e: React.FormEvent) {
     e.preventDefault();
-    const base = {
-      name: form.name.trim(), unit: form.unit, category: form.category.trim() || null,
-      min_stock: Number(String(form.min_stock).replace(",", ".") || 0), description: form.description.trim() || null,
-    };
-    if (!base.name) { setErr("Informe o nome."); return; }
-    if (isNaN(base.min_stock) || base.min_stock < 0) { setErr("Estoque mínimo inválido."); return; }
+    const name = form.name.trim();
+    if (!name) { setErr("Informe o nome."); return; }
+    const min = form.controlled ? num(form.min_stock || "0") : null;
+    if (form.controlled && (isNaN(min as number) || (min as number) < 0)) { setErr("Estoque mínimo inválido."); return; }
     const code = parseInt(form.code);
     if (!editId && (!code || code < 1)) { setErr("Informe um código numérico maior que zero."); return; }
     const price = parsePrice(form.price);
     if (isNaN(price)) { setErr("Informe o preço de venda com até duas casas decimais (ex.: 50,00)."); return; }
     const res = await supabase.rpc("upsert_product", {
-      p_id: editId, p_code: editId ? Number(form.code) : code, p_name: base.name, p_unit: base.unit,
-      p_category: base.category, p_min: base.min_stock, p_desc: base.description, p_price: price,
+      p_id: editId, p_code: editId ? Number(form.code) : code, p_name: name, p_unit: form.unit,
+      p_category: form.category.trim() || null, p_min: min, p_desc: form.description.trim() || null, p_price: price, p_controlled: form.controlled,
     });
     if (res.error) { setErr(res.error.code === "23505" ? "Já existe uma mercadoria com este código." : res.error.message); return; }
     setForm(null); load();
@@ -70,7 +72,6 @@ export default function Mercadorias() {
     const sorted = (data || []).sort((a: any, b: any) => +new Date(b.movements.created_at) - +new Date(a.movements.created_at));
     setHist({ p, rows: sorted });
   }
-
   async function lotCtl(p: any) {
     if (p.track_lots) {
       if (!confirm(`Desativar o controle de lotes de "${p.name}"? Os lotes atuais serão arquivados (o histórico é mantido).`)) return;
@@ -89,8 +90,24 @@ export default function Mercadorias() {
     if (error) { alert(error.message); return; }
     setLotM(null); load();
   }
+  async function changeControl(e: React.FormEvent) {
+    e.preventDefault(); setErr("");
+    const toControlled = !ctlM.p.stock_controlled;
+    let initial = null, min = null;
+    if (toControlled) {
+      initial = num(ctlM.initial); min = num(ctlM.min);
+      if (ctlM.initial.trim() === "" || isNaN(initial) || initial < 0) { setErr("Informe a quantidade inicial real."); return; }
+      if (ctlM.min.trim() === "" || isNaN(min) || min < 0) { setErr("Informe o estoque mínimo."); return; }
+    }
+    const { error } = await supabase.rpc("set_stock_control", { p_product: ctlM.p.id, p_controlled: toControlled, p_initial: initial, p_min: min, p_reason: ctlM.reason || null });
+    if (error) { setErr(error.message); return; }
+    setCtlM(null); load();
+  }
 
-  const list = rows.filter((p) => (inactive || p.active) && (!q || String(p.code) === q.trim() || p.name.toLowerCase().includes(q.toLowerCase())));
+  const list = rows.filter((p) => (inactive || p.active)
+    && (fc === "todas" || (fc === "controlada" ? p.stock_controlled : !p.stock_controlled))
+    && (!q || String(p.code) === q.trim() || p.name.toLowerCase().includes(q.toLowerCase())));
+  const unitLabel = form?.unit || "kg";
 
   return (
     <>
@@ -98,6 +115,9 @@ export default function Mercadorias() {
       <Card>
         <div className="mb-4 flex flex-wrap gap-2">
           <input className={cx(inp, "max-w-xs")} placeholder="Buscar por nome ou código" value={q} onChange={(e) => setQ(e.target.value)} />
+          <select className={cx(inp, "max-w-[13rem]")} value={fc} onChange={(e) => setFc(e.target.value)}>
+            <option value="todas">Todos os tipos de controle</option><option value="controlada">Estoque controlado</option><option value="nao">Estoque não controlado</option>
+          </select>
           <label className="flex items-center gap-2 text-sm text-slate-600"><input type="checkbox" checked={inactive} onChange={(e) => setInactive(e.target.checked)} /> Mostrar inativas</label>
         </div>
         <Table head={canExit ? ["Cód.", "Nome", "Unid.", "Preço de venda", "Categoria", "Saldo", "Situação", ""] : ["Cód.", "Nome", "Unid.", "Categoria", "Saldo", "Situação", ""]}>
@@ -110,13 +130,13 @@ export default function Mercadorias() {
                 <td className="px-3 py-2">{p.unit}</td>
                 {canExit && <td className="px-3 py-2">{prices[p.id] != null ? `${fmtBRL(prices[p.id])}/${p.unit}` : "—"}</td>}
                 <td className="px-3 py-2 text-slate-500">{p.category || "—"}</td>
-                <td className="px-3 py-2">{fmtQty(p.current_stock)}</td>
+                <td className="px-3 py-2">{p.stock_controlled ? fmtQty(p.current_stock) : <span className="text-xs italic text-slate-500">Estoque não controlado</span>}</td>
                 <td className="px-3 py-2">{p.active ? <Badge tone={s.tone}>{s.label}</Badge> : <Badge>Inativa</Badge>}</td>
                 <td className="whitespace-nowrap px-3 py-2 text-right text-xs">
-                  <button className="mr-3 text-indigo-600" onClick={() => history(p)}>Histórico</button>
+                  <button className="mr-3 text-brand-orange-text" onClick={() => history(p)}>Histórico</button>
                   {isManager && <>
-                    <button className="mr-3 text-indigo-600" onClick={() => openEdit(p)}>Editar</button>
-                    <button className="mr-3 text-indigo-600" onClick={() => lotCtl(p)}>{p.track_lots ? "Desativar lotes" : "Ativar lotes"}</button>
+                    <button className="mr-3 text-brand-orange-text" onClick={() => openEdit(p)}>Editar</button>
+                    {p.stock_controlled && <button className="mr-3 text-brand-orange-text" onClick={() => lotCtl(p)}>{p.track_lots ? "Desativar lotes" : "Ativar lotes"}</button>}
                     <button className="text-rose-600" onClick={() => toggle(p)}>{p.active ? "Desativar" : "Reativar"}</button>
                   </>}
                 </td>
@@ -136,14 +156,51 @@ export default function Mercadorias() {
             </div>
             <div className="grid grid-cols-2 gap-3">
               <Field label="Unidade de medida"><select className={inp} value={form.unit} onChange={(e) => setForm({ ...form, unit: e.target.value })}>{UNITS.map((u) => <option key={u}>{u}</option>)}</select></Field>
-              <Field label="Estoque mínimo"><input className={inp} inputMode="decimal" value={form.min_stock} onChange={(e) => setForm({ ...form, min_stock: e.target.value })} /></Field>
+              <Field label={`Preço de venda (R$ por ${unitLabel})`}><input className={inp} inputMode="decimal" placeholder="0,00" value={form.price} onChange={(e) => setForm({ ...form, price: e.target.value })} required /></Field>
             </div>
-            <Field label={`Preço de venda (R$ por ${form.unit})`} hint="Obrigatório. Alterações valem só para saídas futuras; o histórico não muda."><input className={inp} inputMode="decimal" placeholder="0,00" value={form.price} onChange={(e) => setForm({ ...form, price: e.target.value })} required /></Field>
+            <Field label="Tipo de controle de estoque" hint={editId ? "Para mudar o tipo de controle use “Alterar tipo de controle” abaixo." : "Pode ser alterado depois pelo gerente."}>
+              <select className={inp} value={form.controlled ? "c" : "n"} disabled={!!editId} onChange={(e) => setForm({ ...form, controlled: e.target.value === "c" })}>
+                <option value="c">Estoque controlado</option><option value="n">Estoque não controlado</option>
+              </select>
+            </Field>
+            {form.controlled ? (
+              <Field label="Estoque mínimo"><input className={inp} inputMode="decimal" value={form.min_stock} onChange={(e) => setForm({ ...form, min_stock: e.target.value })} /></Field>
+            ) : (
+              <p className="rounded-lg bg-slate-100 p-3 text-xs text-slate-600">Estoque não controlado: não há saldo, estoque mínimo nem alertas, e as saídas nunca são bloqueadas por falta de saldo. Entradas e saídas continuam registradas, com preço e valores.</p>
+            )}
             <Field label="Categoria"><input className={inp} value={form.category} onChange={(e) => setForm({ ...form, category: e.target.value })} /></Field>
             <Field label="Descrição / observações"><textarea className={inp} rows={3} value={form.description} onChange={(e) => setForm({ ...form, description: e.target.value })} /></Field>
-            {!editId && <p className="text-xs text-slate-400">O estoque começa em zero. Use uma ENTRADA para lançar o saldo inicial.</p>}
+            {!editId && form.controlled && <p className="text-xs text-slate-400">O estoque começa em zero. Use uma ENTRADA para lançar o saldo inicial.</p>}
+            <p className="text-xs text-slate-400">Alterações de preço valem só para saídas futuras; o histórico não muda.</p>
+            {editId && (
+              <button type="button" className={cx(btnS, "w-full")} onClick={() => { const p = rows.find((x) => x.id === editId); setForm(null); setErr(""); setCtlM({ p, initial: "", min: "", reason: "" }); }}>Alterar tipo de controle de estoque</button>
+            )}
             {err && <Alert>{err}</Alert>}
             <div className="flex justify-end gap-2"><button type="button" className={btnS} onClick={() => setForm(null)}>Cancelar</button><button className={btnP}>Salvar</button></div>
+          </form>
+        )}
+      </Modal>
+
+      <Modal open={!!ctlM} onClose={() => setCtlM(null)} title={ctlM ? `Tipo de controle — ${ctlM.p.name}` : ""}>
+        {ctlM && (
+          <form onSubmit={changeControl} className="space-y-3">
+            {ctlM.p.stock_controlled ? (
+              <Alert kind="warn">
+                A mercadoria passará a <b>Estoque não controlado</b>. O saldo atual ({fmtQty(ctlM.p.current_stock)} {ctlM.p.unit}) deixará de ser acompanhado, os alertas de estoque serão desativados e o controle de lotes (se houver) será arquivado. As movimentações anteriores são preservadas e o último saldo conhecido fica registrado na auditoria.
+              </Alert>
+            ) : (
+              <>
+                <Alert kind="warn">A mercadoria passará a <b>Estoque controlado</b>. Informe a quantidade inicial real: o sistema <b>não</b> usa as movimentações antigas para calcular o saldo.</Alert>
+                <div className="grid grid-cols-2 gap-3">
+                  <Field label={`Quantidade inicial real (${ctlM.p.unit})`}><input className={inp} inputMode="decimal" value={ctlM.initial} onChange={(e) => setCtlM({ ...ctlM, initial: e.target.value })} /></Field>
+                  <Field label="Estoque mínimo"><input className={inp} inputMode="decimal" value={ctlM.min} onChange={(e) => setCtlM({ ...ctlM, min: e.target.value })} /></Field>
+                </div>
+              </>
+            )}
+            <Field label="Observação (opcional)"><input className={inp} value={ctlM.reason} onChange={(e) => setCtlM({ ...ctlM, reason: e.target.value })} /></Field>
+            <p className="text-xs text-slate-400">Estornos de movimentações feitas antes desta mudança exigirão uma confirmação administrativa e não alterarão o saldo atual.</p>
+            {err && <Alert>{err}</Alert>}
+            <div className="flex justify-end gap-2"><button type="button" className={btnS} onClick={() => setCtlM(null)}>Cancelar</button><button className={btnP}>Confirmar alteração</button></div>
           </form>
         )}
       </Modal>
@@ -151,7 +208,7 @@ export default function Mercadorias() {
       <Modal open={!!hist} onClose={() => setHist(null)} title={hist ? `Histórico — ${hist.p.name}` : ""}>
         {hist && (
           <>
-            <p className="mb-3 text-sm text-slate-500">Saldo atual: <b>{fmtQty(hist.p.current_stock)} {hist.p.unit}</b> · Cadastrada em {fmtDate(hist.p.created_at)}</p>
+            <p className="mb-3 text-sm text-slate-500">Saldo atual: <b>{hist.p.stock_controlled ? `${fmtQty(hist.p.current_stock)} ${hist.p.unit}` : "Estoque não controlado"}</b> · Cadastrada em {fmtDate(hist.p.created_at)}</p>
             {!hist.rows ? <Spinner /> : hist.rows.length === 0 ? <p className="text-sm text-slate-400">Sem movimentações.</p> : (
               <ul className="divide-y divide-slate-100 text-sm">
                 {hist.rows.map((r: any, i: number) => (
@@ -169,6 +226,7 @@ export default function Mercadorias() {
           </>
         )}
       </Modal>
+
       <Modal open={!!lotM} onClose={() => setLotM(null)} title={lotM ? `Ativar lotes — ${lotM.p.name}` : ""}>
         {lotM && (
           <form onSubmit={enableLots} className="space-y-3">

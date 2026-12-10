@@ -4,6 +4,7 @@ import { supabase } from "@/lib/supabase";
 import { useAuth } from "@/lib/auth";
 import { Alert, Card, PageTitle, btnP, btnS } from "@/components/ui";
 import { fmtDate, typeLabel } from "@/lib/util";
+import { brandSheet, fileBase } from "@/lib/exportBrand";
 
 async function all(make: (a: number, b: number) => any) {
   const out: any[] = [];
@@ -23,16 +24,16 @@ const SETS: Record<string, { label: string; load: () => Promise<any[]> }> = {
     const p = await all((a, b) => supabase.from("products").select("*").order("code").range(a, b));
     const pr = await all((a, b) => supabase.from("product_prices").select("product_id,sale_price").range(a, b));
     const m: any = {}; pr.forEach((x) => (m[x.product_id] = x.sale_price));
-    return p.map((x) => ({ "Código": x.code, "Nome": x.name, "Unidade": x.unit, "Categoria": x.category, "Preço de venda": m[x.id], "Estoque atual": x.current_stock, "Estoque mínimo": x.min_stock, "Controle de lotes": x.track_lots ? "sim" : "não", "Situação": x.active ? "ativa" : "inativa", "Cadastro": dt(x.created_at), "Observações": x.description }));
+    return p.map((x) => ({ "Código": x.code, "Nome": x.name, "Unidade": x.unit, "Categoria": x.category, "Preço de venda": m[x.id], "Tipo de controle": x.stock_controlled ? "Estoque controlado" : "Estoque não controlado", "Estoque atual": x.stock_controlled ? x.current_stock : "Estoque não controlado", "Estoque mínimo": x.stock_controlled ? x.min_stock : "", "Controle de lotes": x.track_lots ? "sim" : "não", "Situação": x.active ? "ativa" : "inativa", "Cadastro": dt(x.created_at), "Observações": x.description }));
   } },
   movimentacoes: { label: "Movimentações (por item)", load: async () => {
     const ms = await all((a, b) => supabase.from("movements")
-      .select("seq,id,type,created_at,notes,command,reversed_at,autor:profiles!movements_user_id_fkey(full_name),movement_items(quantity,products(code,name,unit),movement_item_values(unit_price,line_total),adjustment_items(previous_qty,counted_qty,delta),movement_item_lots(qty_delta,product_lots(lot_code)))")
+      .select("seq,id,type,created_at,notes,command,reversed_at,autor:profiles!movements_user_id_fkey(full_name),movement_customers(customer_name),movement_items(quantity,products(code,name,unit,stock_controlled),movement_item_values(unit_price,line_total),adjustment_items(previous_qty,counted_qty,delta),movement_item_lots(qty_delta,product_lots(lot_code)))")
       .order("seq").range(a, b));
     const rows: any[] = [];
     ms.forEach((m) => (m.movement_items || []).forEach((i: any) => {
       const v = one(i.movement_item_values), ad = one(i.adjustment_items);
-      rows.push({ "Nº": m.seq, "Identificador": m.id, "Data": dt(m.created_at), "Tipo": typeLabel(m.type), "Responsável": m.autor?.full_name, "Código": i.products?.code, "Mercadoria": i.products?.name, "Quantidade": i.quantity, "Unidade": i.products?.unit, "Antes (ajuste)": ad?.previous_qty, "Depois (ajuste)": ad?.counted_qty, "Preço unitário": v?.unit_price, "Valor do item": v?.line_total, "Lotes": (i.movement_item_lots || []).map((x: any) => `${one(x.product_lots)?.lot_code}(${x.qty_delta})`).join("; "), "Comando": m.command, "Observações/justificativa": m.notes, "Estornada em": dt(m.reversed_at) });
+      rows.push({ "Nº": m.seq, "Identificador": m.id, "Data": dt(m.created_at), "Tipo": typeLabel(m.type), "Responsável": m.autor?.full_name, "Cliente": m.type === "saida" ? (one(m.movement_customers)?.customer_name || "Cliente não identificado") : "", "Código": i.products?.code, "Tipo de controle": i.products?.stock_controlled === false ? "Estoque não controlado" : "Estoque controlado", "Mercadoria": i.products?.name, "Quantidade": i.quantity, "Unidade": i.products?.unit, "Antes (ajuste)": ad?.previous_qty, "Depois (ajuste)": ad?.counted_qty, "Preço unitário": v?.unit_price, "Valor do item": v?.line_total, "Lotes": (i.movement_item_lots || []).map((x: any) => `${one(x.product_lots)?.lot_code}(${x.qty_delta})`).join("; "), "Comando": m.command, "Observações/justificativa": m.notes, "Estornada em": dt(m.reversed_at) });
     }));
     return rows;
   } },
@@ -71,7 +72,7 @@ export default function Exportar() {
     setBusy(k); setMsg(null);
     try {
       const rows = await SETS[k].load();
-      download(`${k}-${stamp}.csv`, new Blob([toCSV(rows)], { type: "text/csv;charset=utf-8" }));
+      download(`${fileBase}-${k}-${stamp}.csv`, new Blob([toCSV(rows)], { type: "text/csv;charset=utf-8" }));
       await supabase.rpc("log_export", { p_what: `${k} (CSV, ${rows.length} linhas)` });
       setMsg({ k: "ok", m: `${SETS[k].label}: ${rows.length} linha(s) exportada(s).` });
     } catch (e: any) { setMsg({ k: "err", m: e.message || "Falha ao exportar." }); }
@@ -82,13 +83,14 @@ export default function Exportar() {
     try {
       const XLSX = await import("xlsx");
       const wb = XLSX.utils.book_new();
+      brandSheet(XLSX, wb, "Exportação completa de dados");
       let total = 0;
       for (const k of Object.keys(SETS)) {
         const rows = await SETS[k].load();
         total += rows.length;
         XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(rows.length ? rows : [{ "(vazio)": "" }]), SETS[k].label.slice(0, 31));
       }
-      XLSX.writeFile(wb, `dados-estoque-${stamp}.xlsx`);
+      XLSX.writeFile(wb, `${fileBase}-dados-${stamp}.xlsx`);
       await supabase.rpc("log_export", { p_what: `todos os dados (Excel, ${total} linhas)` });
       setMsg({ k: "ok", m: `Planilha gerada com ${total} linha(s) em ${Object.keys(SETS).length} abas.` });
     } catch (e: any) { setMsg({ k: "err", m: e.message || "Falha ao exportar." }); }

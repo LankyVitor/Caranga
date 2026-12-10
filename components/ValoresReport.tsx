@@ -3,6 +3,7 @@ import { useEffect, useState } from "react";
 import { supabase } from "@/lib/supabase";
 import { Alert, Card, HBar, Spinner, Table, btnS, cx, inp } from "@/components/ui";
 import { fmtBRL, fmtQty, periodRange } from "@/lib/util";
+import { PDF_TABLE, brandSheet, fileBase, pdfHeader } from "@/lib/exportBrand";
 
 export default function ValoresReport({ k, from, to, products, label }: any) {
   const [grain, setGrain] = useState("day");
@@ -40,6 +41,7 @@ export default function ValoresReport({ k, from, to, products, label }: any) {
   async function excel() {
     const XLSX = await import("xlsx");
     const wb = XLSX.utils.book_new();
+    brandSheet(XLSX, wb, "Relatório de valores das saídas", [["Período", label]]);
     XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(rowsP.map((x) => ({
       "Código": x.product_code, "Mercadoria": x.product_name, "Unidade": x.product_unit,
       "Quantidade": Number(x.qty_out), "Valor das saídas (R$)": Number(x.value_out),
@@ -47,25 +49,24 @@ export default function ValoresReport({ k, from, to, products, label }: any) {
     XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(byPer.map((x) => ({
       "Período": periodLabel(x.period_start), "Saídas": x.move_count, "Valor (R$)": Number(x.value_out),
     }))), "Valor por período");
-    XLSX.writeFile(wb, "relatorio-valores.xlsx");
+    XLSX.writeFile(wb, `${fileBase}-valores.xlsx`);
   }
   async function pdf() {
     const { jsPDF } = await import("jspdf");
     const autoTable = (await import("jspdf-autotable")).default;
     const doc: any = new jsPDF();
-    doc.setFontSize(14); doc.text("Relatório de valores das saídas", 14, 16);
-    doc.setFontSize(10); doc.text(`Período: ${label}   |   Total: ${fmtBRL(total)}`, 14, 23);
+    const y0 = pdfHeader(doc, "Relatório de valores das saídas", `Período: ${label}   |   Total: ${fmtBRL(total)}`);
     autoTable(doc, {
-      startY: 28, styles: { fontSize: 9 },
+      ...PDF_TABLE, startY: y0,
       head: [["Cód.", "Mercadoria", "Unid.", "Quantidade", "Valor"]],
       body: rowsP.map((x) => [x.product_code, x.product_name, x.product_unit, fmtQty(x.qty_out), fmtBRL(x.value_out)]),
     });
     autoTable(doc, {
-      startY: doc.lastAutoTable.finalY + 10, styles: { fontSize: 9 },
+      ...PDF_TABLE, startY: doc.lastAutoTable.finalY + 10,
       head: [["Período", "Saídas", "Valor"]],
       body: byPer.map((x) => [periodLabel(x.period_start), x.move_count, fmtBRL(x.value_out)]),
     });
-    doc.save("relatorio-valores.pdf");
+    doc.save(`${fileBase}-valores.pdf`);
   }
 
   return (
@@ -83,7 +84,7 @@ export default function ValoresReport({ k, from, to, products, label }: any) {
       {err && <Alert>{err}</Alert>}
       {!byProd ? <div className="flex justify-center py-8"><Spinner /></div> : (
         <div className="space-y-6">
-          <div className="rounded-xl bg-slate-900 px-5 py-4 text-white">
+          <div className="rounded-xl bg-brand-navy px-5 py-4 text-white">
             <div className="text-xs text-slate-300">Valor total das saídas no período{prod ? " (mercadoria filtrada)" : ""}</div>
             <div className="text-2xl font-semibold">{fmtBRL(total)}</div>
             <div className="text-xs text-slate-400">Saídas estornadas não entram na soma.</div>

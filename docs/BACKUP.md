@@ -1,4 +1,4 @@
-# Backup e recuperação de dados
+# Caranguejo do Messias — Backup e recuperação de dados
 
 O sistema guarda tudo no banco PostgreSQL do Supabase (mercadorias, usuários e logins, movimentações, lotes, comunicados, códigos de cadastro e auditoria). Proteger esse banco é o que protege o sistema inteiro.
 

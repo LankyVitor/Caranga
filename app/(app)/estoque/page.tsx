@@ -20,7 +20,7 @@ export default function Estoque() {
   useEffect(() => {
     (async () => {
       const [p, l, m] = await Promise.all([
-        supabase.from("products").select("id,code,name,unit,category,current_stock,min_stock,active,track_lots").order("code"),
+        supabase.from("products").select("id,code,name,unit,category,current_stock,min_stock,active,track_lots,stock_controlled").order("code"),
         supabase.from("product_lots").select("product_id,expires_on").eq("archived", false).gt("remaining_qty", 0).not("expires_on", "is", null),
         supabase.from("movements").select("id,seq,type,created_at,reversed_at,autor:profiles!movements_user_id_fkey(full_name),movement_items(quantity,products(name,unit))")
           .order("seq", { ascending: false }).limit(5),
@@ -45,8 +45,8 @@ export default function Estoque() {
       && (!q || String(p.code) === q.trim() || p.name.toLowerCase().includes(q.toLowerCase())))
     .sort((a, b) => {
       if (sort === "name") return a.name.localeCompare(b.name, "pt-BR");
-      if (sort === "qty_asc") return Number(a.current_stock) - Number(b.current_stock);
-      if (sort === "qty_desc") return Number(b.current_stock) - Number(a.current_stock);
+      if (sort === "qty_asc") return (a.current_stock == null ? 1e15 : Number(a.current_stock)) - (b.current_stock == null ? 1e15 : Number(b.current_stock));
+      if (sort === "qty_desc") return (b.current_stock == null ? -1 : Number(b.current_stock)) - (a.current_stock == null ? -1 : Number(a.current_stock));
       if (sort === "exp") {
         const x = exp[a.id] || "9999", y = exp[b.id] || "9999";
         return x === y ? a.code - b.code : x < y ? -1 : 1;
@@ -65,7 +65,7 @@ export default function Estoque() {
             <option value="">Todas as categorias</option>{cats.map((c) => <option key={c} value={c}>{c}</option>)}
           </select>
           <select className={cx(inp, "max-w-[10rem]")} value={f} onChange={(e) => setF(e.target.value)}>
-            <option value="todos">Todas</option><option value="normal">Normal</option><option value="baixo">Estoque baixo</option><option value="zerado">Zerado</option>
+            <option value="todos">Todas</option><option value="normal">Normal</option><option value="baixo">Estoque baixo</option><option value="zerado">Zerado</option><option value="nc">Estoque não controlado</option>
           </select>
           <select className={cx(inp, "max-w-[12rem]")} value={sort} onChange={(e) => setSort(e.target.value)}>
             <option value="code">Ordenar: código</option><option value="name">Ordenar: nome</option><option value="qty_asc">Ordenar: menor quantidade</option><option value="qty_desc">Ordenar: maior quantidade</option><option value="exp">Ordenar: validade mais próxima</option>
@@ -82,8 +82,8 @@ export default function Estoque() {
                 <td className="px-3 py-2 font-medium">{p.name}{!p.active && <span className="ml-2 text-xs text-slate-400">(inativa)</span>}</td>
                 <td className="px-3 py-2 text-slate-500">{p.category || "—"}</td>
                 <td className="px-3 py-2">{p.unit}</td>
-                <td className="px-3 py-2 font-semibold">{fmtQty(p.current_stock)}</td>
-                <td className="px-3 py-2 text-slate-500">{fmtQty(p.min_stock)}</td>
+                <td className="px-3 py-2 font-semibold">{p.stock_controlled ? fmtQty(p.current_stock) : <span className="text-xs font-normal italic text-slate-500">Estoque não controlado</span>}</td>
+                <td className="px-3 py-2 text-slate-500">{p.stock_controlled ? fmtQty(p.min_stock) : "—"}</td>
                 <td className="whitespace-nowrap px-3 py-2 text-xs">{e ? <span className={e < today ? "font-medium text-rose-600" : "text-slate-600"}>{dBR(e)}</span> : <span className="text-slate-300">—</span>}</td>
                 <td className="px-3 py-2"><Badge tone={s.tone}>{s.label}</Badge></td>
               </tr>
@@ -93,7 +93,7 @@ export default function Estoque() {
         {list.length === 0 && <p className="py-6 text-center text-sm text-slate-400">Nenhuma mercadoria encontrada.</p>}
       </Card>
 
-      <Card title="Movimentações recentes" className="mt-5" action={<Link href="/historico" className="text-xs text-indigo-600">Histórico completo</Link>}>
+      <Card title="Movimentações recentes" className="mt-5" action={<Link href="/historico" className="text-xs text-brand-orange-text">Histórico completo</Link>}>
         {recent.length === 0 ? <p className="text-sm text-slate-400">Nenhuma movimentação.</p> : (
           <ul className="divide-y divide-slate-100 text-sm">
             {recent.map((m) => (

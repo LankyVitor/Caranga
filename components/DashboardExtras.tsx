@@ -12,12 +12,14 @@ export default function DashboardExtras() {
   const [val, setVal] = useState<number | null>(null);
   const [adj, setAdj] = useState<any[]>([]);
   const [acts, setActs] = useState<any[]>([]);
+  const [cust, setCust] = useState<any[]>([]);
 
   useEffect(() => {
     (async () => {
       const t = await supabase.rpc("top_exits", { p_days: days });
       setTop(t.data || []);
       if (canExit) { const v = await supabase.rpc("exits_value", { p_days: days }); setVal(v.error ? null : Number(v.data)); } else setVal(null);
+      if (canExit) { const c = await supabase.rpc("top_customers", { p_days: days }); setCust(c.data || []); } else setCust([]);
       const a = await supabase.from("movements")
         .select("id,seq,notes,created_at,autor:profiles!movements_user_id_fkey(full_name),movement_items(products(name,unit),adjustment_items(previous_qty,counted_qty,delta))")
         .eq("type", "ajuste").order("seq", { ascending: false }).limit(5);
@@ -49,6 +51,16 @@ export default function DashboardExtras() {
         <Card title="Mercadorias com mais saídas" className={val === null ? "lg:col-span-2" : ""}>
           <HBar color="bg-rose-500" items={top.map((x) => ({ label: x.product_name, value: x.move_count, text: `${fmtQty(x.qty)} ${x.product_unit} · ${x.move_count} saída(s)` }))} />
         </Card>
+        {canExit && (
+          <Card title="Clientes com mais compras" className="lg:col-span-1">
+            <HBar items={[...cust].sort((a, b) => b.purchases - a.purchases).slice(0, 5).map((c) => ({ label: c.customer_name, value: c.purchases, text: `${c.purchases} compra(s)` }))} />
+          </Card>
+        )}
+        {canExit && (
+          <Card title="Clientes com maior valor de saídas" className="lg:col-span-1">
+            <HBar color="bg-emerald-500" items={[...cust].sort((a, b) => Number(b.total_value) - Number(a.total_value)).slice(0, 5).map((c) => ({ label: c.customer_name, value: Number(c.total_value), text: fmtBRL(c.total_value) }))} />
+          </Card>
+        )}
         <Card title="Ajustes recentes">
           {adj.length === 0 ? <p className="text-sm text-slate-400">Nenhum ajuste de estoque.</p> : (
             <ul className="space-y-2 text-sm">

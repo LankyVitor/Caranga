@@ -100,7 +100,7 @@ export default function Lotes() {
                 <td className="whitespace-nowrap px-3 py-2 text-xs text-slate-500">{dBR(l.entry_date)}</td>
                 <td className="whitespace-nowrap px-3 py-2 text-right text-xs">
                   {isManager && <>
-                    <button className="mr-3 text-indigo-600" onClick={() => openHist(l)}>Histórico</button>
+                    <button className="mr-3 text-brand-orange-text" onClick={() => openHist(l)}>Histórico</button>
                     <button className="text-rose-600" onClick={() => { setErr(""); setAdj({ l, qty: String(l.remaining_qty).replace(".", ","), reason: "", key: crypto.randomUUID() }); }}>Ajustar / baixar</button>
                   </>}
                 </td>
