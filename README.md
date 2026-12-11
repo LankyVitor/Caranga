@@ -90,3 +90,6 @@ Faça commit e push na branch `main`: a Vercel publica automaticamente.
 - Aceita decimais (0,5 dz = 6 unidades; 1,5 dz; 2,5 dz) e funciona com estoque controlado ou não controlado, entradas, saídas, comando rápido, lotes, inventário, estornos, dashboard, relatórios e exportações.
 - Exemplo ilustrativo (não cadastrado): 20 dz a R$ 60,00/dz; `5*2` → 2 dz (= 24 unidades), R$ 120,00, restam 18 dz; `5*0,5` → 0,5 dz (= 6 unidades), R$ 30,00.
 - Para habilitar no banco existente, execute `docs/migracao-duzia.sql` uma vez.
+
+## Aviso de espaço do banco
+*Configurações → Espaço do banco de dados* (gerente) mostra o uso em relação ao limite de 500 MB do plano gratuito; o dashboard exibe um alerta quando passa de 60% (amarelo) e 80% (vermelho). Detalhes em `docs/BACKUP.md`.

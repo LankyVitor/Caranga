@@ -5,6 +5,7 @@ import { supabase } from "@/lib/supabase";
 import { useAuth } from "@/lib/auth";
 import { Alert, Badge, BarChart, Card, PageTitle, Spinner, Table } from "@/components/ui";
 import DashboardExtras from "@/components/DashboardExtras";
+import DbUsage from "@/components/DbUsage";
 import { fmtDate, fmtQty, relevant, typeLabel, typeTone } from "@/lib/util";
 
 const one = (x: any) => (Array.isArray(x) ? x[0] : x);
@@ -76,6 +77,7 @@ export default function Dashboard() {
   return (
     <>
       <PageTitle title={`Olá, ${profile?.full_name.split(" ")[0]}`} sub="Resumo do estoque" />
+      <DbUsage mode="alert" />
       {(s.low_stock > 0 || s.zero_stock > 0) && (
         <div className="mb-4"><Alert kind="warn">
           Atenção: {s.zero_stock} sem estoque e {s.low_stock} com estoque baixo. <Link className="underline" href="/estoque">Ver estoque</Link>

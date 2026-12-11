@@ -5,6 +5,7 @@ import { useAuth } from "@/lib/auth";
 import { Alert, Badge, Card, Field, PageTitle, btnP, inp } from "@/components/ui";
 import LargeQtyCard from "@/components/LargeQtyCard";
 import ExpiryDaysCard from "@/components/ExpiryDaysCard";
+import DbUsage from "@/components/DbUsage";
 
 export default function Configuracoes() {
   const { profile, email, isManager } = useAuth();
@@ -42,6 +43,7 @@ export default function Configuracoes() {
         </Card>
         {isManager && <LargeQtyCard />}
         {isManager && <ExpiryDaysCard />}
+        {isManager && <DbUsage mode="card" />}
       </div>
     </>
   );
