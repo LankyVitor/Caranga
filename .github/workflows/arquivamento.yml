@@ -1,0 +1,42 @@
+name: Arquivamento (Supabase para Google Drive)
+
+on:
+  schedule:
+    - cron: "17 7 * * *"          # todo dia, 04:17 no horário de Brasília
+  workflow_dispatch:
+    inputs:
+      force:
+        description: "Forçar o arquivamento mesmo abaixo do percentual configurado"
+        type: boolean
+        default: false
+
+concurrency:
+  group: arquivamento
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  arquivar:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Instalar dependências
+        run: npm install --prefix scripts/archive --omit=dev --no-audit --no-fund
+      - name: Executar arquivamento
+        env:
+          SUPABASE_DB_URL: ${{ secrets.SUPABASE_DB_URL }}
+          ARCHIVE_PASSPHRASE: ${{ secrets.ARCHIVE_PASSPHRASE }}
+          GOOGLE_CLIENT_ID: ${{ secrets.GOOGLE_CLIENT_ID }}
+          GOOGLE_CLIENT_SECRET: ${{ secrets.GOOGLE_CLIENT_SECRET }}
+          GOOGLE_REFRESH_TOKEN: ${{ secrets.GOOGLE_REFRESH_TOKEN }}
+          ARCHIVE_TRIGGER: ${{ github.event_name == 'workflow_dispatch' && 'manual' || 'agendado' }}
+          ARCHIVE_FORCE: ${{ inputs.force }}
+          ARCHIVE_RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+          PG_DUMP_MODE: docker
+        run: node scripts/archive/run.mjs
