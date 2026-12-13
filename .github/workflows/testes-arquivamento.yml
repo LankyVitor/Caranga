@@ -1,0 +1,42 @@
+name: Testes do arquivamento (banco temporário, dados sintéticos)
+
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - "scripts/archive/**"
+      - ".github/workflows/testes-arquivamento.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  testes:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_PASSWORD: postgres
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Instalar dependências
+        run: npm install --prefix scripts/archive --omit=dev --no-audit --no-fund
+      - name: Testes unitários (criptografia e CSV)
+        run: node --test scripts/archive/test/unit.test.mjs
+      - name: Teste de ponta a ponta (somente banco temporário)
+        env:
+          TEST_DB_URL: postgres://postgres:postgres@localhost:5432/postgres
+          PG_DUMP_MODE: docker
+        run: node scripts/archive/test/e2e.mjs
