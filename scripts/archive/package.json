@@ -1,0 +1,13 @@
+{
+  "name": "caranguejo-arquivamento",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Arquivamento automático do Caranguejo do Messias (Supabase -> Google Drive)",
+  "scripts": {
+    "test": "node --test test/unit.test.mjs"
+  },
+  "dependencies": {
+    "pg": "8.13.1"
+  }
+}
