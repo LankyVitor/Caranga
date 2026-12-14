@@ -33,9 +33,13 @@ jobs:
           node-version: 22
       - name: Instalar dependências
         run: npm install --prefix scripts/archive --omit=dev --no-audit --no-fund
+      - name: Baixar imagem do PostgreSQL 17 (para o pg_dump)
+        run: docker pull postgres:17
       - name: Testes unitários (criptografia e CSV)
+        timeout-minutes: 3
         run: node --test scripts/archive/test/unit.test.mjs
       - name: Teste de ponta a ponta (somente banco temporário)
+        timeout-minutes: 8
         env:
           TEST_DB_URL: postgres://postgres:postgres@localhost:5432/postgres
           PG_DUMP_MODE: docker
