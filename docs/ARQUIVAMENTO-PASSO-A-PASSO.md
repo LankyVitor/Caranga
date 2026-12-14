@@ -1,6 +1,6 @@
 # Caranguejo do Messias — Arquivamento automático (Supabase → Google Drive)
 
-> Status: **Etapa A entregue** (monitoramento + backup + CSV + criptografia + envio e verificação). **Nada apaga dados.** A exclusão só será implementada e habilitada no fim (Etapa D), depois de um teste de restauração aprovado.
+> Status: **Etapas A e B entregues** (monitoramento + backup + CSV + criptografia + envio e verificação). **Nada apaga dados.** A exclusão só será implementada e habilitada no fim (Etapa D), depois de um teste de restauração aprovado.
 
 ## 1. Como vai funcionar
 1. **GitHub Actions** roda todo dia (e também por botão manual no app). Ele se conecta ao Supabase, mede o tamanho do banco e compara com o limite (500 MB no plano gratuito) × o percentual configurado (padrão 80%).
@@ -130,3 +130,19 @@ Os testes automatizados rodam no GitHub Actions com um PostgreSQL temporário (g
 
 ### 7.4 Abrir um arquivo criptografado (enquanto a tela do app não existe)
 Os arquivos usam AES-256-GCM. Na Etapa B o app decifra no navegador com a sua frase-senha. Até lá, o formato está descrito em `scripts/archive/lib/crypto.mjs` (função `decrypt`).
+
+## 8. Etapa B — tela "Armazenamento e Arquivamento" (menu: Armazenamento, só gerente)
+**O que a tela mostra e faz:** utilização do banco (usado, capacidade, livre), data do último arquivamento e da última verificação automática, quantidade de registros arquivados, histórico de execuções (com situação, uso antes/depois, nº de arquivos verificados, mensagem de erro e link para o registro no GitHub), configurações (percentual, janela de retenção, incluir auditoria, exclusão), botão **Arquivar agora**, e a lista de arquivos do Google Drive com **download e decifragem no navegador**. No dashboard aparece um aviso de **falha** (7 dias) ou de **sucesso** (2 dias) do último arquivamento.
+
+**Variáveis a cadastrar na Vercel** (*Settings → Environment Variables*, somente **Production**, sem o prefixo `NEXT_PUBLIC_`; depois faça um **Redeploy** para valerem):
+| Variável | Para quê |
+|---|---|
+| `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`, `GOOGLE_REFRESH_TOKEN` | o app listar e baixar os arquivos do Drive (mesmos valores do GitHub) |
+| `GITHUB_ACTIONS_TOKEN` | token fino do GitHub, só no repositório `Caranga`, permissão **Actions: Read and write** |
+| `GITHUB_REPO` | `LankyVitor/Caranga` |
+
+Sem essas variáveis a tela funciona normalmente, mas mostra um aviso no lugar da lista de arquivos e o botão manual informa o que falta.
+
+**Segurança:** as rotas `/api/archive/*` só existem no servidor; cada chamada confirma, com o seu login, que você é gerente ativo; o app só entrega arquivos que estão **dentro da pasta de arquivamento**; os arquivos descem **ainda criptografados** (em partes de 4 MB, por causa do limite da Vercel) e a **frase-senha é digitada no navegador e nunca enviada**.
+
+**Limite da exclusão:** a opção "Apagar do banco o que foi arquivado" aparece, mas o banco **recusa** ligá-la enquanto não houver teste de restauração aprovado (Etapa C), e a exclusão em si ainda não existe (Etapa D).

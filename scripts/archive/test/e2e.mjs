@@ -69,10 +69,10 @@ const before = await snapshot();
 
 const run = (extra) => {
   const r = spawnSync("node", [path.join(here, "..", "run.mjs")], {
-    encoding: "utf8",
+    stdio: "inherit", timeout: 300000, killSignal: "SIGKILL",
     env: { ...process.env, SUPABASE_DB_URL: URL_, ARCHIVE_PASSPHRASE: PASS, ARCHIVE_STORAGE: "local", ARCHIVE_LOCAL_DIR: DIR, ARCHIVE_TRIGGER: "manual", PG_DUMP_MODE: process.env.PG_DUMP_MODE || "docker", ...extra },
   });
-  console.log(r.stdout); if (r.stderr) console.error(r.stderr);
+  if (r.error || r.signal) throw new Error(`run.mjs não terminou no prazo ou foi interrompido (${r.error?.message || r.signal})`);
   return r;
 };
 let passed = 0;
@@ -80,6 +80,7 @@ const ok = (msg) => { passed++; console.log("  ✔", msg); };
 
 // ---------- 1) execução normal (forçada) ----------
 await fs.rm(DIR, { recursive: true, force: true });
+console.log("--- cenário 1: arquivamento forçado ---");
 let r = run({ ARCHIVE_FORCE: "true" });
 assert.equal(r.status, 0, "o arquivamento deveria terminar com sucesso"); ok("arquivamento forçado terminou com sucesso");
 const runRow = (await db.query("select * from public.archive_runs order by started_at desc limit 1")).rows[0];
@@ -102,12 +103,14 @@ const after = await snapshot();
 assert.deepEqual(after, before); assert.equal(manifest.checksum_estoque, before.stock); ok("NADA foi apagado e o estoque está idêntico");
 
 // ---------- 2) falha no armazenamento: nada pode mudar e a falha precisa ser registrada ----------
-r = run({ ARCHIVE_FORCE: "true", ARCHIVE_LOCAL_DIR: "/proc/nao-existe/pasta" });
+console.log("\n--- cenário 2: falha no envio ---");
+r = run({ ARCHIVE_FORCE: "true", ARCHIVE_LOCAL_FAIL: "1" });
 assert.notEqual(r.status, 0);
 const failed = (await db.query("select * from public.archive_runs order by started_at desc limit 1")).rows[0];
 assert.equal(failed.status, "falhou"); assert.ok(failed.error); assert.deepEqual(await snapshot(), before); ok("falha no envio: execução marcada como 'falhou' e nenhum dado alterado");
 
 // ---------- 3) agendado e abaixo do limite: não faz nada, só registra a checagem ----------
+console.log("\n--- cenário 3: abaixo do limite ---");
 const runs = Number((await db.query("select count(*) c from public.archive_runs")).rows[0].c);
 r = run({ ARCHIVE_TRIGGER: "agendado", ARCHIVE_FORCE: "false" });
 assert.equal(r.status, 0); assert.equal(Number((await db.query("select count(*) c from public.archive_runs")).rows[0].c), runs);

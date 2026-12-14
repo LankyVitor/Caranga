@@ -13,6 +13,7 @@ export function makeStorage(env) {
       kind: "local",
       async ensureFolder() { await fs.mkdir(dir, { recursive: true }); return dir; },
       async upload(folder, name, buf) {
+        if (env.ARCHIVE_LOCAL_FAIL === "1") throw new Error("Falha simulada no envio (teste automatizado)");
         await fs.writeFile(path.join(folder, name), buf);
         const back = await fs.readFile(path.join(folder, name));
         return { id: path.join(folder, name), size: back.length, md5: md5(back) };

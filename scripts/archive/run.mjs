@@ -27,11 +27,17 @@ function pgDump(dbUrl, snapshotId) {
     const out = []; let err = "";
     p.stdout.on("data", (d) => out.push(d));
     p.stderr.on("data", (d) => (err += d));
-    p.on("error", reject);
-    p.on("close", (code) => (code === 0 ? resolve(Buffer.concat(out)) : reject(new Error(`pg_dump falhou (código ${code}): ${err.slice(0, 600)}`))));
+    const timer = setTimeout(() => { p.kill("SIGKILL"); reject(new Error("pg_dump excedeu 10 minutos e foi interrompido")); }, 600000);
+    p.on("error", (e) => { clearTimeout(timer); reject(e); });
+    p.on("close", (code) => {
+      clearTimeout(timer);
+      if (code === 0) resolve(Buffer.concat(out));
+      else reject(new Error(`pg_dump falhou (código ${code}): ${err.slice(0, 600)}`));
+    });
   });
 }
 
+const log = (m) => console.log(`[${new Date().toISOString().slice(11, 19)}] ${m}`);
 const csvOf = (res) => toCSV(res.rows, res.fields.map((f) => f.name));
 
 async function main() {
@@ -72,6 +78,7 @@ async function main() {
     snap = new pg.Client({ connectionString: dbUrl, ssl: ssl(dbUrl) });
     await snap.connect();
     await snap.query("begin isolation level repeatable read read only");
+    log("lendo os dados do mesmo instante (snapshot)");
     const snapshotId = (await snap.query("select pg_export_snapshot() as s")).rows[0].s;
     const cutoff = (await snap.query("select now() - make_interval(days => $1) as c", [retention])).rows[0].c;
 
@@ -122,7 +129,9 @@ async function main() {
 
     const stockChecksum = (await snap.query("select md5(coalesce(string_agg(id::text || ':' || coalesce(current_stock::text, 'null'), ',' order by id), '')) as c from public.products")).rows[0].c;
 
+    log("pg_dump iniciado");
     const dump = await pgDump(dbUrl, snapshotId);
+    log(`pg_dump concluído (${dump.length} bytes)`);
     if (dump.length < 1000 || dump.subarray(0, 5).toString("latin1") !== "PGDMP") throw new Error("O backup (pg_dump) saiu vazio ou inválido");
     add("backup_completo.dump", dump);
 
@@ -134,6 +143,7 @@ async function main() {
     add("manifest.json", JSON.stringify(manifest, null, 2));
 
     // Criptografa, envia e VERIFICA (tamanho e checksum devolvidos pelo armazenamento).
+    log("enviando e verificando os arquivos");
     const folderId = await storage.ensureFolder(st.drive_folder_id);
     if (storage.kind === "drive" && folderId !== st.drive_folder_id) {
       await admin.query(`insert into public.app_settings(key, value) values ('drive_folder_id', to_jsonb($1::text)) on conflict (key) do update set value = excluded.value, updated_at = now()`, [folderId]);

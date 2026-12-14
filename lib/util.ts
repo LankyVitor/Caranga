@@ -69,6 +69,7 @@ export const ACTION_LABELS: Record<string, string> = {
   movimentacao_saida: "Saída registrada",
   movimentacao_estornada: "Movimentação estornada",
   login: "Login",
+  arquivamento_manual_solicitado: "Arquivamento manual solicitado",
   controle_estoque_ativado: "Estoque passou a ser controlado",
   controle_estoque_desativado: "Estoque deixou de ser controlado",
   cliente_corrigido: "Cliente da saída corrigido",
