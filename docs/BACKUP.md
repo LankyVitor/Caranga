@@ -57,7 +57,7 @@ Segundo a documentação do Supabase:
 Antes das mudanças estruturais de 09/12/2026 foi criada uma cópia dos dados no esquema `backup_pre_adendo`, dentro do próprio banco. Ela **não substitui** o backup do Supabase e pode ser removida quando você decidir (apague apenas com sua autorização).
 
 ## 8. Espaço do banco de dados (plano gratuito)
-- O plano gratuito do Supabase tem limite de **500 MB** de dados. Ao ultrapassar, o banco passa a **somente leitura**: dá para consultar, mas não registrar movimentações, até liberar espaço ou mudar de plano.
+- No plano gratuito do Supabase há **dois limites diferentes**: (1) a **cota de 500 MB** de tamanho do banco, avaliada por organização (média diária no período de cobrança); ultrapassá-la pode levar à *restrição por uso justo* do projeto; (2) o **disco de 2 GB**, que inclui o log de transações (WAL): a **95% do disco** o banco entra em **modo somente leitura**. *(Uma versão anterior deste documento atribuía o modo somente leitura aos 500 MB; isso estava incorreto.)*
 - O sistema mostra o uso em **Configurações → Espaço do banco de dados** (somente gerente) e exibe um **alerta no dashboard** a partir de **60%** (amarelo) e **80%** (vermelho).
 - Estimativa (não medida): cada movimentação ocupa na ordem de 2 a 4 KB; a auditoria é o que mais cresce, pois não pode ser apagada.
 - Ao chegar perto do limite: exporte o *Excel completo* (*Exportar dados*), avalie o plano Pro ou o arquivamento de dados antigos (apenas com autorização do proprietário).

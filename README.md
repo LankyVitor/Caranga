@@ -92,4 +92,4 @@ Faça commit e push na branch `main`: a Vercel publica automaticamente.
 - Para habilitar no banco existente, execute `docs/migracao-duzia.sql` uma vez.
 
 ## Aviso de espaço do banco
-*Configurações → Espaço do banco de dados* (gerente) mostra o uso em relação ao limite de 500 MB do plano gratuito; o dashboard exibe um alerta quando passa de 60% (amarelo) e 80% (vermelho). Detalhes em `docs/BACKUP.md`.
+A tela **Armazenamento** (gerente) mostra dados **reais** do Supabase: tamanho do banco (soma de todos os bancos, como o painel do Supabase), cota do plano, disco estimado (bancos + WAL), consumo por tabela e quantidade de movimentações, com atualização a cada 5 minutos e botão *Atualizar agora*. A capacidade vem das configurações (plano informado), não de um número fixo no código. O dashboard exibe alerta quando a cota passa de 60% (amarelo) e 80% (vermelho). Detalhes em `docs/ARQUIVAMENTO-PASSO-A-PASSO.md`, seção 9.

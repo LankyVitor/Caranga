@@ -1,9 +1,10 @@
 "use client";
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { supabase } from "@/lib/supabase";
 import { useAuth } from "@/lib/auth";
 import { Alert, Badge, Card, Field, Modal, PageTitle, Spinner, Table, btnP, btnS, cx, inp } from "@/components/ui";
 import { decryptArchive } from "@/lib/archiveCrypto";
+import StoragePanel from "@/components/StoragePanel";
 import { fmtDate } from "@/lib/util";
 
 const mb = (b: number) => (b / 1048576).toLocaleString("pt-BR", { maximumFractionDigits: 1 });
@@ -18,7 +19,7 @@ async function authHeader() {
 
 export default function Armazenamento() {
   const { isManager } = useAuth();
-  const [usage, setUsage] = useState<any>(null);
+  const [tick, setTick] = useState(0);
   const [runs, setRuns] = useState<any[] | null>(null);
   const [settings, setSettings] = useState<Record<string, any>>({});
   const [form, setForm] = useState<any>(null);
@@ -29,12 +30,10 @@ export default function Armazenamento() {
   const [detail, setDetail] = useState<any>(null);
 
   const load = useCallback(async () => {
-    const [u, r, s] = await Promise.all([
-      supabase.rpc("database_usage"),
+    const [r, s] = await Promise.all([
       supabase.from("archive_runs").select("*").order("started_at", { ascending: false }).limit(50),
       supabase.from("app_settings").select("key,value").or("key.like.archive\\_%,key.eq.drive_folder_id"),
     ]);
-    setUsage(u.data || null);
     setRuns(r.data || []);
     const st: Record<string, any> = {};
     (s.data || []).forEach((x: any) => (st[x.key] = x.value));
@@ -51,12 +50,12 @@ export default function Armazenamento() {
   const running = (runs || []).some((x) => x.status === "executando");
   useEffect(() => { if (!running) return; const id = setInterval(() => { load(); }, 20000); return () => clearInterval(id); }, [running, load]);
 
+  const prevRunning = useRef(false);
+  useEffect(() => { if (prevRunning.current && !running) setTick((t) => t + 1); prevRunning.current = running; }, [running]);   // consulta o armazenamento de novo quando um arquivamento termina
+
   if (!isManager) return <Alert>Área exclusiva para gerentes.</Alert>;
   if (!runs || !form) return <div className="flex justify-center py-20"><Spinner /></div>;
 
-  const pct = Number(usage?.percent ?? 0);
-  const level = pct >= 80 ? "red" : pct >= 60 ? "amber" : "green";
-  const bar = level === "red" ? "bg-rose-500" : level === "amber" ? "bg-amber-500" : "bg-emerald-500";
   const last = runs.find((x) => x.status === "backup_concluido" || x.status === "concluido");
   const lastCheck = settings.archive_last_check;
   const archived = runs.reduce((s, x) => s + (x.movements_archived || 0), 0);
@@ -111,21 +110,11 @@ export default function Armazenamento() {
         action={<button className={btnP} onClick={runNow} disabled={busy || running}>{running ? "Arquivamento em andamento..." : "Arquivar agora"}</button>} />
       {msg && <div className="mb-4"><Alert kind={msg.k}>{msg.m}</Alert></div>}
 
-      <div className="mb-5 grid gap-5 lg:grid-cols-3">
-        <Card title="Utilização do banco de dados" className="lg:col-span-2">
-          {usage ? (
-            <>
-              <div className="mb-2 flex items-baseline justify-between text-sm">
-                <span><b className="text-xl">{pct.toLocaleString("pt-BR")}%</b> usado</span>
-                <span className="text-slate-500">{mb(usage.db_bytes)} MB de {mb(usage.limit_bytes)} MB (livre: {mb(usage.limit_bytes - usage.db_bytes)} MB)</span>
-              </div>
-              <div className="h-3 overflow-hidden rounded-full bg-slate-100"><div className={cx("h-3 rounded-full", bar)} style={{ width: `${Math.max(2, Math.min(100, pct))}%` }} /></div>
-              <p className="mt-2 text-xs text-slate-500">O arquivamento automático é iniciado ao atingir <b>{settings.archive_threshold_percent ?? 80}%</b>. Dados do sistema: {mb(usage.app_bytes)} MB.</p>
-            </>
-          ) : <p className="text-sm text-slate-400">Indisponível.</p>}
-        </Card>
-        <Card title="Resumo">
-          <dl className="space-y-2 text-sm">
+      <div className="mb-5"><StoragePanel refreshSignal={tick} threshold={Number(settings.archive_threshold_percent ?? 80)} /></div>
+
+      <div className="mb-5">
+        <Card title="Resumo do arquivamento">
+          <dl className="grid gap-3 text-sm sm:grid-cols-2 lg:grid-cols-4">
             <div><dt className="text-xs text-slate-500">Último arquivamento</dt><dd>{last ? fmtDate(last.finished_at || last.started_at) : "Nenhum ainda"}</dd></div>
             <div><dt className="text-xs text-slate-500">Última verificação automática</dt><dd>{lastCheck?.at ? `${fmtDate(lastCheck.at)} (${lastCheck.percent}%)` : "—"}</dd></div>
             <div><dt className="text-xs text-slate-500">Registros arquivados (movimentações)</dt><dd>{archived.toLocaleString("pt-BR")}</dd></div>

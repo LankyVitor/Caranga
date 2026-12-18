@@ -10,7 +10,6 @@ import { makeStorage, md5 } from "./lib/storage.mjs";
 const env = process.env;
 const must = (k) => { if (!env[k]) throw new Error(`Variável obrigatória ausente: ${k}`); return env[k]; };
 const sha256 = (b) => crypto.createHash("sha256").update(b).digest("hex");
-const LIMIT_BYTES = Number(env.ARCHIVE_DB_LIMIT_MB || 500) * 1024 * 1024;
 const TRIGGER = env.ARCHIVE_TRIGGER === "manual" ? "manual" : "agendado";
 const FORCE = env.ARCHIVE_FORCE === "true";
 const ssl = (url) => (/localhost|127\.0\.0\.1/.test(url) || env.PGSSL === "disable" ? false : { rejectUnauthorized: false });
@@ -52,12 +51,16 @@ async function main() {
   let runId = null;
   let snap = null;
   try {
-    const st = Object.fromEntries((await admin.query("select key, value from public.app_settings where key like 'archive\\_%' or key = 'drive_folder_id'")).rows.map((r) => [r.key, r.value]));
+    const st = Object.fromEntries((await admin.query("select key, value from public.app_settings where key like 'archive\\_%' or key like 'storage\\_%' or key = 'drive_folder_id'")).rows.map((r) => [r.key, r.value]));
     const threshold = Number(st.archive_threshold_percent ?? 80);
     const retention = Number(st.archive_retention_days ?? 90);
     const includeAudit = st.archive_include_audit === true;
 
-    const bytes = Number((await admin.query("select pg_database_size(current_database()) as b")).rows[0].b);
+    const quotaMb = Number(st.storage_quota_mb);
+    if (!(quotaMb > 0)) throw new Error("Capacidade do plano não configurada (storage_quota_mb em app_settings)");
+    const LIMIT_BYTES = quotaMb * 1048576;
+    const measure = async () => Number((await admin.query("select coalesce(sum(pg_database_size(datname)), 0) as b from pg_database")).rows[0].b);   // mesma conta do painel do Supabase
+    const bytes = await measure();
     const pct = Math.round((bytes / LIMIT_BYTES) * 1000) / 10;
     await admin.query(
       `insert into public.app_settings(key, value) values ('archive_last_check', $1::jsonb)
@@ -160,10 +163,11 @@ async function main() {
     }
     await snap.query("rollback");
 
+    const afterBytes = await measure();   // consulta o consumo real de novo ao final
     await admin.query(
-      `update public.archive_runs set status = 'backup_concluido', finished_at = now(), verified = true, db_bytes_after = db_bytes_before,
+      `update public.archive_runs set status = 'backup_concluido', finished_at = now(), verified = true, db_bytes_after = $4,
               movements_archived = 0, rows_by_table = $2::jsonb, files = $3::jsonb where id = $1`,
-      [runId, JSON.stringify({ ...counts, movimentacoes_elegiveis: ids.length }), JSON.stringify(uploaded)],
+      [runId, JSON.stringify({ ...counts, movimentacoes_elegiveis: ids.length }), JSON.stringify(uploaded), afterBytes],
     );
     console.log(`Concluído: backup e CSV verificados (${uploaded.length} arquivos). Nenhum registro foi apagado.`);
   } catch (e) {

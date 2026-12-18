@@ -21,10 +21,10 @@ export default function DbUsage({ mode }: { mode: "card" | "alert" }) {
   const bar = level === "red" ? "bg-rose-500" : level === "amber" ? "bg-amber-500" : "bg-emerald-500";
   const msg =
     level === "red"
-      ? "O banco está quase cheio. Ao atingir o limite, o sistema passa a ser somente leitura e não será possível registrar movimentações. Exporte os dados e avise o responsável técnico agora."
+      ? "A cota do banco está perto do limite. Ultrapassá-la pode levar o Supabase a restringir o projeto (uso justo). Exporte os dados e rode o arquivamento agora."
       : level === "amber"
-      ? "O banco passou de 60% do limite. Exporte o Excel completo e planeje a migração para um plano com mais espaço."
-      : "Uso normal. O plano gratuito tem limite de 500 MB; ao ultrapassá-lo, o sistema passa a ser somente leitura (consulta sim, registro não).";
+      ? "A cota do banco passou de 60%. Exporte o Excel completo, rode o arquivamento ou considere um plano maior."
+      : `Uso normal da cota do banco (${mb(u.limit_bytes)} MB). Detalhes na tela Armazenamento.`;
 
   if (mode === "alert") {
     if (level === "green") return null;
@@ -37,7 +37,7 @@ export default function DbUsage({ mode }: { mode: "card" | "alert" }) {
     );
   }
   return (
-    <Card title="Espaço do banco de dados">
+    <Card title="Cota do banco de dados">
       <div className="mb-2 flex items-baseline justify-between text-sm">
         <span><b className="text-lg">{pct.toLocaleString("pt-BR")}%</b> usado</span>
         <span className="text-slate-500">{mb(u.db_bytes)} MB de {mb(u.limit_bytes)} MB</span>

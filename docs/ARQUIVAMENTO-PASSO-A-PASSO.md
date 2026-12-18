@@ -3,7 +3,7 @@
 > Status: **Etapas A e B entregues** (monitoramento + backup + CSV + criptografia + envio e verificação). **Nada apaga dados.** A exclusão só será implementada e habilitada no fim (Etapa D), depois de um teste de restauração aprovado.
 
 ## 1. Como vai funcionar
-1. **GitHub Actions** roda todo dia (e também por botão manual no app). Ele se conecta ao Supabase, mede o tamanho do banco e compara com o limite (500 MB no plano gratuito) × o percentual configurado (padrão 80%).
+1. **GitHub Actions** roda todo dia (e também por botão manual no app). Ele se conecta ao Supabase, mede o tamanho real do banco (soma de todos os bancos, como o painel do Supabase) e compara com a **cota configurada do plano** (500 MB no gratuito) × o percentual configurado (padrão 80%).
 2. Se passou do percentual (ou se foi manual), o processo:
    1. trava uma execução por vez (evita duplicidade);
    2. tira um **backup completo e consistente** (`pg_dump`) e exporta os **CSVs** do histórico, ambos do **mesmo instante** do banco (mesmo *snapshot*);
@@ -146,3 +146,21 @@ Sem essas variáveis a tela funciona normalmente, mas mostra um aviso no lugar d
 **Segurança:** as rotas `/api/archive/*` só existem no servidor; cada chamada confirma, com o seu login, que você é gerente ativo; o app só entrega arquivos que estão **dentro da pasta de arquivamento**; os arquivos descem **ainda criptografados** (em partes de 4 MB, por causa do limite da Vercel) e a **frase-senha é digitada no navegador e nunca enviada**.
 
 **Limite da exclusão:** a opção "Apagar do banco o que foi arquivado" aparece, mas o banco **recusa** ligá-la enquanto não houver teste de restauração aprovado (Etapa C), e a exclusão em si ainda não existe (Etapa D).
+
+## 9. Métricas reais de armazenamento (correção de 16/12/2026)
+**O que estava errado:** a tela e o script comparavam o tamanho de **um** banco (`pg_database_size(current_database())`) com uma **capacidade escrita à mão (500 MB)**. O uso era real, mas (a) subestimava o valor do painel do Supabase e (b) a capacidade era uma suposição, não lida do plano. Também afirmei que passar de 500 MB deixaria o banco somente leitura: **isso estava errado** (ver abaixo).
+
+**O que as fontes oficiais dizem** (documentação do Supabase, "Understanding Database and Disk Size"):
+- **Database size** (o que o painel mostra em *Reports → Database*) = **soma de `pg_database_size` de todos os bancos** do servidor (`postgres` + `template0` + `template1`). O painel atualiza esse número **uma vez por dia**.
+- **Cota do plano gratuito:** 500 MB de database size **por organização** (soma dos projetos). Passar da cota gera *restrição por uso justo*, não somente leitura imediato.
+- **Modo somente leitura:** ocorre a **95% do disco** (disco fixo de 2 GB no plano gratuito, que inclui WAL e arquivos do sistema).
+- **Supabase Storage** (arquivos enviados) é outro tipo de consumo; este aplicativo não o usa.
+- O projeto `Carangas-dev` (se ainda existir) **conta na mesma cota da organização**; pause ou apague.
+
+**O que a tela passou a mostrar** (função `storage_metrics`, só gerente, RLS preservado; nenhuma chave `service_role` envolvida): cota do banco, disco estimado (bancos + WAL), espaço usado/disponível/%, contagem de movimentações, consumo por tabela (tabela + índices, linhas aproximadas e linhas mortas), data/hora da última consulta, status da conexão, causa de falha e aviso de **dado desatualizado** (nunca mostra porcentagem inventada). Atualiza ao abrir, a cada 5 minutos com a página visível, no botão *Atualizar agora* e quando um arquivamento termina.
+
+**Capacidade:** vem de `app_settings` (`storage_plan`, `storage_quota_mb`, `storage_disk_mb`), editável por gerente na própria tela, porque **o banco não consegue ler o plano**. Verificação opcional do plano real: na Vercel, cadastre `SUPABASE_ACCESS_TOKEN` (token pessoal em supabase.com/dashboard/account/tokens) e `SUPABASE_ORG_SLUG` (o identificador da organização na URL do painel), faça Redeploy e use *Verificar o plano no Supabase*. O token fica só no servidor.
+
+**Como comparar com o painel do Supabase:** *Reports → Database → Database size* deve ficar próximo do valor "tamanho do banco" da tela (podem diferir porque o painel atualiza 1 vez por dia). O **disco** da tela é uma estimativa (bancos + WAL, sem arquivos do sistema); o disco oficial está em *Settings → Infrastructure*; o Supabase não oferece API pública para ele.
+
+**Estratégia de espaço para a Etapa D (VACUUM):** `DELETE` só marca as linhas como mortas. O *autovacuum* devolve esse espaço para **reutilização** dentro do mesmo arquivo, então o crescimento para, mas o **tamanho medido não diminui**. Para o tamanho cair é preciso `VACUUM FULL` (reescreve a tabela; trava essa tabela por alguns segundos e precisa de espaço livre temporário). Como as tabelas de histórico são pequenas, a Etapa D usará `VACUUM (FULL, ANALYZE)` **só nas tabelas arquivadas**, depois da exclusão, e registrará o tamanho antes e depois. A tela já mostra as "linhas mortas" por tabela. O WAL (ex.: 128 MB) não diminui com VACUUM.
