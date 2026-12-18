@@ -33,6 +33,9 @@ jobs:
           node-version: 22
       - name: Instalar dependências
         run: npm install --prefix scripts/archive --omit=dev --no-audit --no-fund
+      - name: Testes do painel de armazenamento (cálculos e falhas)
+        timeout-minutes: 3
+        run: node --experimental-strip-types --test scripts/archive/test/storage.test.mjs
       - name: Baixar imagem do PostgreSQL 17 (para o pg_dump)
         run: docker pull postgres:17
       - name: Testes unitários (criptografia e CSV)
