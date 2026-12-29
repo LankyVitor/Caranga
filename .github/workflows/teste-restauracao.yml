@@ -1,0 +1,51 @@
+name: Teste de restauração do backup
+
+on:
+  workflow_dispatch:
+  schedule:
+    - cron: "30 8 1 * *"          # todo dia 1, 05:30 no horário de Brasília
+
+concurrency:
+  group: teste-restauracao
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  restaurar:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_PASSWORD: postgres
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Instalar dependências
+        run: npm install --prefix scripts/archive --omit=dev --no-audit --no-fund
+      - name: Baixar imagem do PostgreSQL 17 (para o pg_restore)
+        run: docker pull postgres:17
+      - name: Restaurar o backup mais recente em banco temporário e conferir
+        timeout-minutes: 30
+        env:
+          SUPABASE_DB_URL: ${{ secrets.SUPABASE_DB_URL }}
+          ARCHIVE_PASSPHRASE: ${{ secrets.ARCHIVE_PASSPHRASE }}
+          GOOGLE_CLIENT_ID: ${{ secrets.GOOGLE_CLIENT_ID }}
+          GOOGLE_CLIENT_SECRET: ${{ secrets.GOOGLE_CLIENT_SECRET }}
+          GOOGLE_REFRESH_TOKEN: ${{ secrets.GOOGLE_REFRESH_TOKEN }}
+          RESTORE_DB_URL: postgres://postgres:postgres@localhost:5432/postgres
+          RECORD_RESULT: "true"
+          PG_DUMP_MODE: docker
+        run: node scripts/archive/restore-test.mjs
