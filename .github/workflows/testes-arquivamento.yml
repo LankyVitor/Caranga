@@ -40,7 +40,7 @@ jobs:
         run: docker pull postgres:17
       - name: Testes unitários (criptografia e CSV)
         timeout-minutes: 3
-        run: node --test scripts/archive/test/unit.test.mjs
+        run: node --test scripts/archive/test/unit.test.mjs scripts/archive/test/restore.test.mjs
       - name: Teste de ponta a ponta (somente banco temporário)
         timeout-minutes: 8
         env:
