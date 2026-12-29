@@ -117,5 +117,37 @@ assert.equal(r.status, 0); assert.equal(Number((await db.query("select count(*) 
 const chk = (await db.query("select value from public.app_settings where key = 'archive_last_check'")).rows[0].value;
 assert.ok(chk.percent < 80 && chk.at); ok("abaixo do limite: nenhuma execução criada; checagem registrada");
 
+// ---------- 4) teste de restauração (em um segundo banco temporário) ----------
+console.log("\n--- cenário 4: teste de restauração do backup ---");
+await db.query("drop database if exists restore_test");
+await db.query("create database restore_test");
+const rt = (dir) => spawnSync("node", [path.join(here, "..", "restore-test.mjs")], {
+  stdio: "inherit", timeout: 300000, killSignal: "SIGKILL",
+  env: { ...process.env, ARCHIVE_PASSPHRASE: PASS, ARCHIVE_STORAGE: "local", ARCHIVE_LOCAL_DIR: dir, RESTORE_DB_URL: URL_.replace(/\/postgres$/, "/restore_test"),
+         SUPABASE_DB_URL: URL_, RECORD_RESULT: "true", PG_DUMP_MODE: process.env.PG_DUMP_MODE || "docker" },
+});
+let t = rt(DIR);
+assert.equal(t.status, 0, "o teste de restauração deveria ser aprovado");
+const verified = (await db.query("select value from public.app_settings where key = 'archive_restore_verified_at'")).rows[0]?.value;
+assert.ok(verified, "a aprovação deveria ser registrada"); ok("restauração aprovada: tabelas, usuários, estrutura, permissões e estoque idênticos; aprovação registrada");
+const lastOk = (await db.query("select value from public.app_settings where key = 'archive_restore_last_result'")).rows[0].value;
+assert.equal(lastOk.ok, true);
+
+// ---------- 5) backup adulterado: o teste TEM de falhar e não pode renovar a aprovação ----------
+console.log("\n--- cenário 5: arquivo adulterado ---");
+const DIR2 = "/tmp/arquivo-e2e-adulterado";
+await fs.rm(DIR2, { recursive: true, force: true });
+await fs.cp(DIR, DIR2, { recursive: true });
+const dumpEnc = (await fs.readdir(DIR2)).find((x) => x.endsWith("__backup_completo.dump.enc"));
+const buf = await fs.readFile(path.join(DIR2, dumpEnc)); buf[Math.floor(buf.length / 2)] ^= 0xff;
+await fs.writeFile(path.join(DIR2, dumpEnc), buf);
+t = rt(DIR2);
+assert.notEqual(t.status, 0, "um backup adulterado não pode passar");
+const lastBad = (await db.query("select value from public.app_settings where key = 'archive_restore_last_result'")).rows[0].value;
+assert.equal(lastBad.ok, false);
+const verified2 = (await db.query("select value from public.app_settings where key = 'archive_restore_verified_at'")).rows[0].value;
+assert.equal(verified2, verified, "a data de aprovação não pode ser renovada por um teste que falhou");
+ok("backup adulterado foi detectado: teste reprovado e aprovação anterior mantida");
+
 console.log(`\nTODOS OS TESTES DE PONTA A PONTA PASSARAM (${passed} verificações)`);
 await db.end();

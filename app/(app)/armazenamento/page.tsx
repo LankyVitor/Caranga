@@ -59,6 +59,7 @@ export default function Armazenamento() {
   const last = runs.find((x) => x.status === "backup_concluido" || x.status === "concluido");
   const lastCheck = settings.archive_last_check;
   const archived = runs.reduce((s, x) => s + (x.movements_archived || 0), 0);
+  const rl = settings.archive_restore_last_result;
   const restoreOk = settings.archive_restore_verified_at && settings.archive_restore_verified_at !== "null" ? settings.archive_restore_verified_at : null;
 
   async function saveSettings(e: React.FormEvent) {
@@ -118,7 +119,7 @@ export default function Armazenamento() {
             <div><dt className="text-xs text-slate-500">Último arquivamento</dt><dd>{last ? fmtDate(last.finished_at || last.started_at) : "Nenhum ainda"}</dd></div>
             <div><dt className="text-xs text-slate-500">Última verificação automática</dt><dd>{lastCheck?.at ? `${fmtDate(lastCheck.at)} (${lastCheck.percent}%)` : "—"}</dd></div>
             <div><dt className="text-xs text-slate-500">Registros arquivados (movimentações)</dt><dd>{archived.toLocaleString("pt-BR")}</dd></div>
-            <div><dt className="text-xs text-slate-500">Teste de restauração</dt><dd>{restoreOk ? fmtDate(restoreOk) : <span className="text-amber-700">ainda não realizado</span>}</dd></div>
+            <div><dt className="text-xs text-slate-500">Teste de restauração</dt><dd>{restoreOk ? <>{fmtDate(restoreOk)} <span className="text-emerald-700">aprovado</span></> : <span className="text-amber-700">ainda não realizado</span>}{rl && rl.ok === false && <div className="mt-1 text-xs text-rose-700">Última tentativa falhou em {fmtDate(rl.at)}: {rl.erro}</div>}</dd></div>
           </dl>
         </Card>
       </div>
@@ -132,7 +133,7 @@ export default function Armazenamento() {
             </div>
             <label className="flex items-center gap-2 text-sm"><input type="checkbox" checked={form.audit} onChange={(e) => setForm({ ...form, audit: e.target.checked })} /> Incluir a auditoria antiga no arquivamento</label>
             <label className="flex items-start gap-2 text-sm"><input type="checkbox" className="mt-1" checked={form.del} onChange={(e) => setForm({ ...form, del: e.target.checked })} />
-              <span>Apagar do banco o que foi arquivado <span className="block text-xs text-slate-500">Só pode ser ligado depois de um teste de restauração aprovado. Nesta versão a exclusão ainda não existe.</span></span></label>
+              <span>Apagar do banco o que foi arquivado <span className="block text-xs text-slate-500">Só pode ser ligado depois de um teste de restauração aprovado nos últimos 90 dias (GitHub → Actions → "Teste de restauração do backup"). Nesta versão a exclusão ainda não existe.</span></span></label>
             <button className={btnP}>Salvar configurações</button>
           </form>
         </Card>

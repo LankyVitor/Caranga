@@ -1,6 +1,6 @@
 # Caranguejo do Messias — Arquivamento automático (Supabase → Google Drive)
 
-> Status: **Etapas A e B entregues** (monitoramento + backup + CSV + criptografia + envio e verificação). **Nada apaga dados.** A exclusão só será implementada e habilitada no fim (Etapa D), depois de um teste de restauração aprovado.
+> Status: **Etapas A, B e C entregues** (monitoramento + backup + CSV + criptografia + envio e verificação). **Nada apaga dados.** A exclusão só será implementada e habilitada no fim (Etapa D), depois de um teste de restauração aprovado.
 
 ## 1. Como vai funcionar
 1. **GitHub Actions** roda todo dia (e também por botão manual no app). Ele se conecta ao Supabase, mede o tamanho real do banco (soma de todos os bancos, como o painel do Supabase) e compara com a **cota configurada do plano** (500 MB no gratuito) × o percentual configurado (padrão 80%).
@@ -164,3 +164,11 @@ Sem essas variáveis a tela funciona normalmente, mas mostra um aviso no lugar d
 **Como comparar com o painel do Supabase:** *Reports → Database → Database size* deve ficar próximo do valor "tamanho do banco" da tela (podem diferir porque o painel atualiza 1 vez por dia). O **disco** da tela é uma estimativa (bancos + WAL, sem arquivos do sistema); o disco oficial está em *Settings → Infrastructure*; o Supabase não oferece API pública para ele.
 
 **Estratégia de espaço para a Etapa D (VACUUM):** `DELETE` só marca as linhas como mortas. O *autovacuum* devolve esse espaço para **reutilização** dentro do mesmo arquivo, então o crescimento para, mas o **tamanho medido não diminui**. Para o tamanho cair é preciso `VACUUM FULL` (reescreve a tabela; trava essa tabela por alguns segundos e precisa de espaço livre temporário). Como as tabelas de histórico são pequenas, a Etapa D usará `VACUUM (FULL, ANALYZE)` **só nas tabelas arquivadas**, depois da exclusão, e registrará o tamanho antes e depois. A tela já mostra as "linhas mortas" por tabela. O WAL (ex.: 128 MB) não diminui com VACUUM.
+
+## 10. Etapa C — restauração e teste de restauração
+- **Procedimento completo de restauração:** `docs/RESTAURACAO.md` (decifrar, restaurar em projeto novo do Supabase, conferir, religar o sistema).
+- **Teste automatizado:** workflow *"Teste de restauração do backup"* (manual e todo dia 1). Restaura o backup mais recente em um PostgreSQL temporário e exige que **todas as tabelas, usuários, estrutura, permissões e estoque** voltem idênticos (contagem e hash). Também confere o SHA-256 de cada arquivo. Se aprovado, grava `archive_restore_verified_at`; se falhar, grava o motivo e **não** renova a aprovação.
+- **Trava:** o banco só aceita ligar `archive_delete_enabled` com aprovação nos últimos 90 dias.
+- **Backup agora leva impressões digitais** (no manifesto): backups criados antes desta versão **não** podem ser testados; gere um novo com *Arquivar agora*.
+- **Criar o workflow no GitHub:** *Add file → Create new file* → nome `.github/workflows/teste-restauracao.yml` → colar o conteúdo de `workflows-para-copiar/teste-restauracao.yml` → *Commit*. Atualize também `.github/workflows/testes-arquivamento.yml` (arquivo existente) com o novo conteúdo de `workflows-para-copiar/testes-arquivamento.yml`.
+- **Ordem recomendada:** (1) rodar *Testes do arquivamento* (agora inclui restauração sintética e backup adulterado); (2) configurar Google/GitHub/Vercel; (3) *Arquivamento* manual com *force*; (4) *Teste de restauração*; (5) só então a Etapa D.

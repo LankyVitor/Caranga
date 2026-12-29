@@ -6,6 +6,7 @@ import { spawn } from "node:child_process";
 import { encrypt } from "./lib/crypto.mjs";
 import { toCSV } from "./lib/csv.mjs";
 import { makeStorage, md5 } from "./lib/storage.mjs";
+import { collectFingerprints } from "./lib/fingerprint.mjs";
 
 const env = process.env;
 const must = (k) => { if (!env[k]) throw new Error(`Variável obrigatória ausente: ${k}`); return env[k]; };
@@ -133,6 +134,8 @@ async function main() {
     const stockChecksum = (await snap.query("select md5(coalesce(string_agg(id::text || ':' || coalesce(current_stock::text, 'null'), ',' order by id), '')) as c from public.products")).rows[0].c;
 
     log("pg_dump iniciado");
+    snap._inTx = true;
+    const impressoes = await collectFingerprints(snap);   // para provar, na restauração, que os dados voltaram idênticos
     const dump = await pgDump(dbUrl, snapshotId);
     log(`pg_dump concluído (${dump.length} bytes)`);
     if (dump.length < 1000 || dump.subarray(0, 5).toString("latin1") !== "PGDMP") throw new Error("O backup (pg_dump) saiu vazio ou inválido");
@@ -140,7 +143,7 @@ async function main() {
 
     const manifest = {
       versao: 1, run_id: runId, criado_em: new Date().toISOString(), corte: cutoff, retencao_dias: retention,
-      movimentacoes_elegiveis: ids.length, movement_ids: ids, linhas_por_arquivo: counts, checksum_estoque: stockChecksum,
+      movimentacoes_elegiveis: ids.length, movement_ids: ids, linhas_por_arquivo: counts, checksum_estoque: stockChecksum, impressoes,
       arquivos: files.map((f) => ({ nome: f.name, bytes: f.data.length, sha256: sha256(f.data) })),
     };
     add("manifest.json", JSON.stringify(manifest, null, 2));
